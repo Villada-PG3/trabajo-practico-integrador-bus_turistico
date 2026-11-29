@@ -1,0 +1,252 @@
+/* =====================================================
+   Mapa interactivo del recorrido
+   Se carga solo en la pagina de detalle del recorrido
+   ===================================================== */
+
+.bt-mapa-card {
+    background: var(--bt-white);
+    border: 1px solid var(--bt-line);
+    border-radius: 22px;
+    padding: 2rem;
+    box-shadow: 0 18px 45px rgba(16, 43, 63, .08);
+}
+
+.bt-mapa-header {
+    margin-bottom: 1rem;
+}
+
+.bt-mapa-title {
+    margin: .35rem 0 0;
+    font-size: 1.6rem;
+    font-weight: 800;
+    letter-spacing: .04em;
+    color: var(--bt-navy);
+}
+
+/* Si la pantalla es angosta, el mapa se desplaza en horizontal */
+.bt-mapa-scroll {
+    overflow-x: auto;
+    padding-bottom: .5rem;
+}
+
+.bt-mapa-svg {
+    display: block;
+    width: 100%;
+    min-width: 720px;
+    height: auto;
+}
+
+/* Linea del circuito: toma el color del recorrido */
+.bt-mapa-linea {
+    fill: none;
+    stroke: var(--route-color);
+    stroke-width: 14;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.bt-mapa-parada {
+    cursor: pointer;
+    outline: none;
+}
+
+.bt-mapa-parada circle {
+    fill: var(--route-color);
+    stroke: #fff;
+    stroke-width: 3;
+    transition: stroke .15s ease, stroke-width .15s ease;
+}
+
+/* Las paradas de conexion (compartidas con otro recorrido) van en rojo */
+.bt-mapa-parada.es-conexion circle {
+    fill: #d93636;
+}
+
+.bt-mapa-parada:hover circle,
+.bt-mapa-parada:focus-visible circle {
+    stroke: var(--bt-navy);
+    stroke-width: 4;
+}
+
+.bt-mapa-parada.activa circle {
+    stroke: var(--bt-navy);
+    stroke-width: 5;
+}
+
+.bt-mapa-numero {
+    fill: #fff;
+    font: 700 12px "Manrope", sans-serif;
+    pointer-events: none;
+}
+
+.bt-mapa-etiqueta {
+    fill: var(--bt-text);
+    font: 600 13px "DM Sans", sans-serif;
+}
+
+.bt-mapa-parada:hover .bt-mapa-etiqueta,
+.bt-mapa-parada.activa .bt-mapa-etiqueta {
+    fill: var(--bt-navy);
+    font-weight: 800;
+}
+
+/* Leyenda */
+.bt-mapa-leyenda {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1.5rem;
+    margin-top: .75rem;
+    font-size: .9rem;
+    color: var(--bt-muted);
+}
+
+.bt-mapa-punto {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-right: .35rem;
+    border-radius: 50%;
+    vertical-align: -2px;
+    background: var(--route-color);
+}
+
+.bt-mapa-punto.es-conexion {
+    background: #d93636;
+}
+
+.bt-mapa-ayuda {
+    margin-left: auto;
+    font-style: italic;
+}
+
+/* Panel con la informacion de la parada elegida */
+.bt-mapa-detalle {
+    margin-top: 1.25rem;
+    padding: 1.5rem;
+    border-radius: 18px;
+    background: var(--bt-cream);
+}
+
+.bt-mapa-vacio {
+    margin: 0;
+    color: var(--bt-muted);
+    text-align: center;
+}
+
+.bt-mapa-ficha {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    gap: 1.5rem;
+    align-items: start;
+}
+
+.bt-mapa-ficha.sin-foto {
+    grid-template-columns: 1fr;
+}
+
+.bt-mapa-foto {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: 14px;
+}
+
+.bt-mapa-nombre {
+    margin: .25rem 0 .25rem;
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: var(--bt-navy);
+}
+
+.bt-mapa-direccion {
+    margin: 0 0 .75rem;
+    color: var(--bt-muted);
+}
+
+.bt-mapa-conexion {
+    display: inline-block;
+    margin-bottom: .75rem;
+    padding: .25rem .75rem;
+    border-radius: 999px;
+    background: rgba(217, 54, 54, .12);
+    color: #b02a2a;
+    font-size: .85rem;
+    font-weight: 600;
+}
+
+.bt-mapa-descripcion {
+    margin-bottom: 1rem;
+}
+
+.bt-mapa-subtitulo {
+    margin: 0 0 .5rem;
+    font-size: .95rem;
+    font-weight: 700;
+    color: var(--bt-navy);
+}
+
+.bt-mapa-atractivos {
+    margin: 0 0 1rem;
+    padding: 0;
+    list-style: none;
+}
+
+.bt-mapa-atractivos li {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: .4rem 0;
+    border-bottom: 1px solid var(--bt-line);
+}
+
+.bt-mapa-atractivos a {
+    color: var(--bt-navy);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.bt-mapa-atractivos a:hover {
+    color: var(--bt-teal);
+}
+
+.bt-mapa-estrellas {
+    color: var(--bt-gold);
+    letter-spacing: 2px;
+    white-space: nowrap;
+}
+
+.bt-mapa-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
+}
+
+.bt-mapa-boton {
+    padding: .4rem 1rem;
+    border: 1px solid var(--bt-line);
+    border-radius: 999px;
+    background: var(--bt-white);
+    color: var(--bt-navy);
+    font-weight: 600;
+}
+
+.bt-mapa-boton:hover {
+    border-color: var(--bt-teal);
+    color: var(--bt-teal);
+}
+
+@media (max-width: 767.98px) {
+    .bt-mapa-card {
+        padding: 1.25rem;
+    }
+
+    .bt-mapa-ficha {
+        grid-template-columns: 1fr;
+    }
+
+    .bt-mapa-ayuda {
+        margin-left: 0;
+    }
+}

@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% load static %}
+
 {% block title %}{{ recorrido.nombre }} | Bus Turístico{% endblock %}
 
 {% block content %}
@@ -40,7 +42,9 @@
 <section class="bt-catalog-section">
     <div class="container">
 
-        <div class="bt-route-info-panel">
+        {% include "public/_mapa_recorrido.html" %}
+
+        <div class="bt-route-info-panel mt-4">
             <div class="bt-route-info-item">
                 <span>FRECUENCIA</span>
                 <strong>Cada {{ recorrido.frecuencia_minutos }} min</strong>
@@ -128,4 +132,12 @@
     </div>
 </section>
 
+{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/mapa.css' %}">
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/mapa_recorrido.js' %}"></script>
 {% endblock %}

@@ -1,0 +1,69 @@
+{% load l10n %}
+{# Parcial: mapa interactivo del recorrido. Recibe `recorrido` y `mapa`. #}
+<div class="bt-mapa-card"
+     style="--route-color: {{ recorrido.color_hex|default:'#167d8d' }};">
+
+    <div class="bt-mapa-header">
+        <span class="bt-eyebrow">MAPA DEL RECORRIDO</span>
+        <h2 class="bt-mapa-title">{{ recorrido.nombre|upper }}</h2>
+    </div>
+
+    {% if mapa.puntos %}
+
+        {# localize off: evita que Django escriba los decimales con coma dentro del SVG #}
+        {% localize off %}
+        <div class="bt-mapa-scroll">
+            <svg class="bt-mapa-svg"
+                 viewBox="0 0 {{ mapa.ancho }} {{ mapa.alto }}"
+                 role="group"
+                 aria-label="Mapa del {{ recorrido.nombre }}">
+
+                <path class="bt-mapa-linea" d="{{ mapa.trazado }}"/>
+
+                {% for p in mapa.puntos %}
+                <g class="bt-mapa-parada{% if p.conexion %} es-conexion{% endif %}"
+                   data-indice="{{ p.indice }}"
+                   tabindex="0"
+                   role="button"
+                   aria-label="Parada {{ p.numero }}: {{ p.nombre }}">
+                    <title>{{ p.nombre }}{% if p.conexion %} (Conexión){% endif %}</title>
+
+                    <circle cx="{{ p.x }}" cy="{{ p.y }}" r="16"/>
+
+                    <text class="bt-mapa-numero"
+                          x="{{ p.x }}" y="{{ p.y }}"
+                          text-anchor="middle"
+                          dominant-baseline="central">{{ p.numero }}</text>
+
+                    <text class="bt-mapa-etiqueta"
+                          x="{{ p.lx }}" y="{{ p.ly }}"
+                          text-anchor="{{ p.ancla }}"
+                          transform="rotate(-45 {{ p.lx }} {{ p.ly }})">{{ p.etiqueta }}</text>
+                </g>
+                {% endfor %}
+            </svg>
+        </div>
+        {% endlocalize %}
+
+        <div class="bt-mapa-leyenda">
+            <span><i class="bt-mapa-punto"></i> Parada</span>
+            <span><i class="bt-mapa-punto es-conexion"></i> Conexión con otro recorrido</span>
+            <span class="bt-mapa-ayuda">Tocá una parada para ver su información.</span>
+        </div>
+
+        <div class="bt-mapa-detalle" id="mapa-detalle" aria-live="polite">
+            <p class="bt-mapa-vacio">
+                Elegí una parada del mapa para ver su nombre, dirección,
+                descripción, foto y los atractivos cercanos.
+            </p>
+        </div>
+
+        {{ mapa.datos|json_script:"datos-mapa" }}
+
+    {% else %}
+        <div class="bt-empty-state">
+            <h3>Sin paradas asignadas</h3>
+            <p>Este circuito todavía no tiene paradas para mostrar en el mapa.</p>
+        </div>
+    {% endif %}
+</div>

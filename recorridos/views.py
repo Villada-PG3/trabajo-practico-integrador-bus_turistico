@@ -31,6 +31,7 @@ from .models import (
     RecorridoParada, Reparacion, Viaje,
 )
 from .roles import puede, roles_de, viajes_visibles
+from .mapa import construir_mapa
 from django.utils import timezone
 
 
@@ -120,16 +121,26 @@ class RecorridoListView(BusquedaMixin, ListView):
             _paradas_ordenadas()
         )
 
-
 class RecorridoDetailView(DetailView):
     model = Recorrido
     template_name = "public/recorrido_detail.html"
     context_object_name = "recorrido"
 
     def get_queryset(self):
-        return super().get_queryset().prefetch_related(
-            _paradas_ordenadas()
+        paradas = (
+            RecorridoParada.objects
+            .select_related("parada")
+            .prefetch_related("parada__atractivos")
+            .order_by("orden")
         )
+        return super().get_queryset().prefetch_related(
+            Prefetch("paradas_asociadas", queryset=paradas)
+        )
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto["mapa"] = construir_mapa(self.object)
+        return contexto
 
 
 class ParadaListView(BusquedaMixin, ListView):

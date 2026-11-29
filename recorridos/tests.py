@@ -335,3 +335,86 @@ class RolesTests(TestCase):
         self.assertIn(reverse("viaje_list"), html)
         self.assertNotIn(reverse("autobus_list"), html)
         self.assertNotIn(reverse("reporte_diario"), html)
+
+class MapaRecorridoTests(TestCase):
+
+    def setUp(self):
+        self.verde = self.crear_recorrido("Verde", "#16a34a")
+        self.azul = self.crear_recorrido("Azul", "#2563eb")
+
+        self.paradas = [
+            Parada.objects.create(nombre=f"Parada {i}", direccion=f"Calle {i}")
+            for i in range(1, 6)
+        ]
+        for orden, parada in enumerate(self.paradas, start=1):
+            RecorridoParada.objects.create(
+                recorrido=self.verde, parada=parada, orden=orden,
+            )
+
+        # La parada 3 es compartida con el recorrido azul
+        RecorridoParada.objects.create(
+            recorrido=self.azul, parada=self.paradas[2], orden=1,
+        )
+
+        self.atractivo = Atractivo.objects.create(nombre="Planetario", calificacion=4)
+        ParadaAtractivo.objects.create(parada=self.paradas[0], atractivo=self.atractivo)
+
+    def crear_recorrido(self, color, color_hex):
+        return Recorrido.objects.create(
+            color=color, color_hex=color_hex, frecuencia_minutos=30,
+            hora_inicio="10:00", hora_fin="18:50", duracion_aproximada=90,
+        )
+
+    def test_hay_un_punto_por_parada_y_el_primero_esta_arriba_al_centro(self):
+        mapa = construir_mapa(self.verde)
+
+        self.assertEqual(len(mapa["puntos"]), 5)
+        self.assertEqual(len(mapa["datos"]), 5)
+        self.assertEqual(mapa["puntos"][0]["x"], X_CENTRO)
+        self.assertEqual(mapa["puntos"][0]["y"], Y_ARRIBA)
+
+    def test_todas_las_paradas_quedan_dentro_del_mapa(self):
+        mapa = construir_mapa(self.verde)
+
+        for punto in mapa["puntos"]:
+            self.assertTrue(0 < punto["x"] < ANCHO)
+            self.assertTrue(0 < punto["y"] < ALTO)
+            self.assertTrue(0 < punto["lx"] < ANCHO)
+            self.assertTrue(0 < punto["ly"] < ALTO)
+
+    def test_las_paradas_compartidas_se_marcan_como_conexion(self):
+        mapa = construir_mapa(self.verde)
+
+        conexiones = [p["conexion"] for p in mapa["puntos"]]
+        self.assertEqual(conexiones, [False, False, True, False, False])
+        self.assertEqual(mapa["datos"][2]["otros_recorridos"], ["Recorrido Azul"])
+        self.assertIn("(Conexión)", mapa["puntos"][2]["etiqueta"])
+
+    def test_los_datos_incluyen_los_atractivos_de_la_parada(self):
+        mapa = construir_mapa(self.verde)
+
+        atractivos = mapa["datos"][0]["atractivos"]
+        self.assertEqual([a["nombre"] for a in atractivos], ["Planetario"])
+        self.assertEqual(atractivos[0]["estrellas"], "★★★★☆")
+        self.assertEqual(mapa["datos"][1]["atractivos"], [])
+
+    def test_el_detalle_dibuja_el_mapa(self):
+        respuesta = self.client.get(reverse("recorrido_detail", args=[self.verde.pk]))
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'class="bt-mapa-parada', count=5)
+        self.assertContains(respuesta, 'id="datos-mapa"')
+        self.assertContains(respuesta, "mapa_recorrido.js")
+
+    def test_las_coordenadas_se_escriben_con_punto_decimal(self):
+        respuesta = self.client.get(reverse("recorrido_detail", args=[self.verde.pk]))
+
+        self.assertContains(respuesta, 'cx="500.0"')
+
+    def test_recorrido_sin_paradas_muestra_un_aviso(self):
+        vacio = self.crear_recorrido("Rojo", "#dc2626")
+
+        respuesta = self.client.get(reverse("recorrido_detail", args=[vacio.pk]))
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "todavía no tiene paradas para mostrar")
