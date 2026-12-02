@@ -6,7 +6,19 @@ from django.utils import timezone
 from django.contrib.auth.models import Group, User
 from django.urls import reverse
 
-from .models import Autobus, Chofer, Recorrido, Viaje
+# Antes faltaban imports usados por MapaRecorridoTests, provocando NameError;
+# se importan aquí los modelos y utilidades que esas pruebas ejercitan.
+from .mapa import ANCHO, ALTO, X_CENTRO, Y_ARRIBA, construir_mapa
+from .models import (
+    Atractivo,
+    Autobus,
+    Chofer,
+    Parada,
+    ParadaAtractivo,
+    Recorrido,
+    RecorridoParada,
+    Viaje,
+)
 
 
 class ViajeEstadoTests(TestCase):
@@ -61,7 +73,8 @@ class ViajeEstadoTests(TestCase):
 
     def test_no_iniciar_viaje_cancelado(self):
         self.viaje.estado = "CANCELADO"
-        self.viaje.save(update_fields=["estado"])
+        # La edición parcial también actualiza el timestamp heredado.
+        self.viaje.save(update_fields=["estado", "actualizado_en"])
 
         with self.assertRaises(ValidationError):
             self.viaje.iniciar()

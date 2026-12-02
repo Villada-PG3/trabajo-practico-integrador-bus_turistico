@@ -19,13 +19,19 @@ from django.views.generic import (
     TemplateView,
 )
 
-from .forms_atractivos import AtractivoForm, ParadaAtractivoForm
-from .forms_paradas import ParadaForm, RecorridoParadaForm
-from .forms_recorridos import RecorridoForm
-from .forms_reparaciones import ReparacionForm
-from .forms_choferes import ChoferForm
-from .forms import AutobusForm
-from .forms_viajes import ViajeForm
+# Antes cada grupo de formularios se importaba desde un módulo distinto;
+# ahora todos se importan desde forms.py tras consolidar sus definiciones.
+from .forms import (
+    AtractivoForm,
+    AutobusForm,
+    ChoferForm,
+    ParadaAtractivoForm,
+    ParadaForm,
+    RecorridoForm,
+    RecorridoParadaForm,
+    ReparacionForm,
+    ViajeForm,
+)
 from .models import (
     Atractivo, Autobus, Chofer, Parada, ParadaAtractivo, Recorrido,
     RecorridoParada, Reparacion, Viaje,
@@ -91,6 +97,22 @@ class RolRequeridoMixin(UserPassesTestMixin):
 class HomeView(TemplateView):
     template_name = "public/home.html"
 
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        # Antes la portada mostraba nombres de paradas fijos; ahora obtiene
+        # un recorrido real y sus paradas ordenadas desde la base de datos.
+        # Como el modelo no marca recorridos destacados, se usa el primero de Meta.ordering.
+        recorrido = (
+            Recorrido.objects.prefetch_related(_paradas_ordenadas()).first()
+        )
+        paradas = list(recorrido.paradas_asociadas.all()) if recorrido else []
+        contexto.update(
+            recorrido_destacado=recorrido,
+            primera_parada=paradas[0] if paradas else None,
+            ultima_parada=paradas[-1] if paradas else None,
+        )
+        return contexto
+
 
 class NosotrosView(TemplateView):
     template_name = "public/nosotros.html"
@@ -139,6 +161,8 @@ class RecorridoDetailView(DetailView):
 
     def get_context_data(self, **kwargs):
         contexto = super().get_context_data(**kwargs)
+        # DetailView ya agrega "recorrido"; "mapa" son coordenadas y etiquetas
+        # derivadas de ese objeto para la plantilla public/_mapa_recorrido.html.
         contexto["mapa"] = construir_mapa(self.object)
         return contexto
 
@@ -228,6 +252,8 @@ class DashboardView(RolRequeridoMixin, TemplateView):
     def get_context_data(self, **kwargs):
         contexto = super().get_context_data(**kwargs)
 
+        # Son totales agregados para las tarjetas del dashboard, no modelos
+        # individuales; los permisos se agregan por el context processor.
         contexto.update(
             total_buses=Autobus.objects.count(),
             total_choferes=Chofer.objects.count(),
@@ -266,8 +292,7 @@ class AutobusListView(RolRequeridoMixin, ListView):
     template_name = "admin_panel/autobus_list.html"
     context_object_name = "autobuses"
 
-    def get_queryset(self):
-        return Autobus.objects.all().order_by("numero_unidad")
+    # Antes se repetía Autobus.Meta.ordering; ahora ListView usa el orden del modelo.
 
 
 class AutobusUpdateView(RolRequeridoMixin, UpdateView):
@@ -433,6 +458,8 @@ class ReporteDiarioView(RolRequeridoMixin, TemplateView):
         resumen["promedio_duracion"] = self._a_minutos(resumen["promedio_duracion"])
         resumen["promedio_demora"] = self._a_minutos(resumen["promedio_demora"])
 
+        # "viajes" contiene instancias Viaje; "resumen" son agregados para
+        # las métricas. Ambos, junto con las fechas, se muestran en el reporte.
         contexto.update(
             fecha=fecha,
             viajes=viajes,
@@ -467,8 +494,7 @@ class ChoferListView(RolRequeridoMixin, ListView):
     template_name = "admin_panel/chofer_list.html"
     context_object_name = "choferes"
 
-    def get_queryset(self):
-        return Chofer.objects.all().order_by("apellido", "nombre")
+    # Antes se repetía Chofer.Meta.ordering; ahora ListView usa el orden del modelo.
 
 
 class ChoferCreateView(RolRequeridoMixin, CreateView):
@@ -545,7 +571,8 @@ class ReparacionFinalizarView(RolRequeridoMixin, View):
 
         else:
             reparacion.fecha_fin = timezone.now()
-            reparacion.save(update_fields=["fecha_fin"])
+            # Antes la edición parcial no actualizaba la marca de auditoría.
+            reparacion.save(update_fields=["fecha_fin", "actualizado_en"])
 
             messages.success(
                 request,
@@ -563,8 +590,7 @@ class RecorridoListAdminView(RolRequeridoMixin, ListView):
     template_name = "admin_panel/recorrido_list.html"
     context_object_name = "recorridos"
 
-    def get_queryset(self):
-        return Recorrido.objects.all().order_by("color")
+    # Antes se repetía Recorrido.Meta.ordering; ahora ListView usa el orden del modelo.
 
 
 class RecorridoCreateView(RolRequeridoMixin, CreateView):
@@ -604,8 +630,7 @@ class ParadaListAdminView(RolRequeridoMixin, ListView):
     template_name = "admin_panel/parada_list.html"
     context_object_name = "paradas"
 
-    def get_queryset(self):
-        return Parada.objects.all().order_by("nombre")
+    # Antes se repetía Parada.Meta.ordering; ahora ListView usa el orden del modelo.
 
 
 class ParadaCreateView(RolRequeridoMixin, CreateView):
@@ -700,8 +725,7 @@ class AtractivoListAdminView(RolRequeridoMixin, ListView):
     template_name = "admin_panel/atractivo_list.html"
     context_object_name = "atractivos"
 
-    def get_queryset(self):
-        return Atractivo.objects.all().order_by("nombre")
+    # Antes se repetía Atractivo.Meta.ordering; ahora ListView usa el orden del modelo.
 
 
 class AtractivoCreateView(RolRequeridoMixin, CreateView):

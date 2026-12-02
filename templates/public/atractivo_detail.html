@@ -52,11 +52,13 @@
                         {{ atractivo.nombre }}
                     </h1>
 
-                    <!-- Calificación -->
+                    {# Estas propiedades salen del Atractivo cargado por AtractivoDetailView, no de variables de presentación ajenas. #}
                     {% if atractivo.calificacion_estrellas is not None %}
                         <div class="bt-attraction-detail-rating">
-                            <span class="bt-rating">
-                                ★ {{ atractivo.calificacion_estrellas }}
+                            <span class="bt-rating"
+                                  title="Calificación: {{ atractivo.calificacion_estrellas }} de 5"
+                                  aria-label="Calificación {{ atractivo.calificacion }} de 5">
+                                {{ atractivo.estrellas }}
                             </span>
                             <span>Calificación del atractivo</span>
                         </div>
@@ -111,6 +113,7 @@
 
             <div class="row g-3">
 
+                {# DetailView entrega un Atractivo; "paradas" son sus instancias relacionadas, no datos inventados en la vista. #}
                 {% for parada in atractivo.paradas.all %}
                     <div class="col-md-6">
 

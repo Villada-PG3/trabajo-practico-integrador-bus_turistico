@@ -4,9 +4,18 @@ from django.db import models
 from django.utils import timezone
 from django.conf import settings
 
+# Antes, esta base mezclaba fechas de auditoría con el estado "activo", pero
+# ningún modelo la heredaba. Ahora las fechas son comunes y el estado activo
+# queda reservado para las entidades que realmente lo usan.
 class ModeloBase(models.Model):
     creado_en = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de creación")
     actualizado_en = models.DateTimeField(auto_now=True, verbose_name="Fecha de modificación")
+
+    class Meta:
+        abstract = True
+
+
+class ModeloActivable(ModeloBase):
     activo = models.BooleanField(default=True, verbose_name="Estado activo")
 
     class Meta:
@@ -16,12 +25,14 @@ class ModeloBase(models.Model):
         self.activo = False
         self.save(update_fields=["activo", "actualizado_en"])
 
-class Chofer(models.Model):
+
+# Antes las entidades principales heredaban directamente de Model y no
+# compartían auditoría; ahora heredan ModeloBase. Las tablas de asociación no.
+class Chofer(ModeloActivable):
     legajo = models.AutoField(primary_key=True)
     nombre = models.CharField(max_length=100)
     apellido = models.CharField(max_length=100)
     dni = models.CharField(max_length=20, unique=True, null=True, blank=True, verbose_name="DNI / Cédula")
-    activo = models.BooleanField(default=True)
     usuario = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -45,7 +56,7 @@ class Chofer(models.Model):
         ordering = ["apellido", "nombre"]
 
 
-class Autobus(models.Model):
+class Autobus(ModeloBase):
     ESTADOS = [
         ("OPERATIVO", "Operativo"),
         ("EN_REPARACION", "En Reparación"),
@@ -74,7 +85,7 @@ class Autobus(models.Model):
         ordering = ["numero_unidad"]
 
 
-class Recorrido(models.Model):
+class Recorrido(ModeloBase):
     FRECUENCIAS = [
         (20, "Cada 20 minutos"),
         (30, "Cada 30 minutos"),
@@ -122,7 +133,7 @@ class Recorrido(models.Model):
         ordering = ["color"]
 
 
-class Atractivo(models.Model):
+class Atractivo(ModeloBase):
     id_atractivo = models.AutoField(primary_key=True)
     nombre = models.CharField(max_length=150)
     descripcion = models.TextField(blank=True)
@@ -150,7 +161,7 @@ class Atractivo(models.Model):
         ordering = ["nombre"]
 
 
-class Parada(models.Model):
+class Parada(ModeloBase):
     id_parada = models.AutoField(primary_key=True)
     nombre = models.CharField(max_length=150)
     direccion = models.CharField(max_length=200)
@@ -216,7 +227,7 @@ class ParadaAtractivo(models.Model):
         ]
 
 
-class Viaje(models.Model):
+class Viaje(ModeloBase):
     ESTADOS_VIAJE = [
         ("PROGRAMADO", "Programado"),
         ("EN_CURSO", "En curso"),
@@ -285,7 +296,15 @@ class Viaje(models.Model):
         self.fecha_hora_inicio_real = timezone.now()
         self.estado = "EN_CURSO"
 
-        self.save(update_fields=["fecha_hora_inicio_real", "estado"])
+        # Antes update_fields omitía actualizado_en; ahora los cambios de estado
+        # también quedan reflejados en la fecha de modificación.
+        self.save(
+            update_fields=[
+                "fecha_hora_inicio_real",
+                "estado",
+                "actualizado_en",
+            ]
+        )
 
 
 
@@ -313,7 +332,14 @@ class Viaje(models.Model):
         self.fecha_hora_fin_real = timezone.now()
         self.estado = "FINALIZADO"
 
-        self.save(update_fields=["fecha_hora_fin_real", "estado"])
+        # Igual que al iniciar, se incluye la marca de auditoría en la edición parcial.
+        self.save(
+            update_fields=[
+                "fecha_hora_fin_real",
+                "estado",
+                "actualizado_en",
+            ]
+        )
 
 
 
@@ -339,7 +365,7 @@ class Viaje(models.Model):
         ordering = ["-fecha_hora_inicio_programada"]
 
 
-class Reparacion(models.Model):
+class Reparacion(ModeloBase):
     id_reparacion = models.AutoField(primary_key=True)
     bus = models.ForeignKey(Autobus, on_delete=models.CASCADE, db_column="id_bus", related_name="reparaciones")
     descripcion = models.TextField()

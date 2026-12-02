@@ -63,6 +63,7 @@
         </div>
 
         <div class="row g-4">
+            {# RecorridoListView entrega modelos Recorrido en "recorridos"; las paradas son sus asociaciones ordenadas. #}
             {% for recorrido in recorridos %}
                 <div class="col-md-6 col-xl-4">
                     <article class="bt-route-card h-100">
@@ -105,9 +106,10 @@
 
                             <div class="bt-route-card-stops">
                                 <span class="bt-card-small-label">
-                                    ALGUNAS PARADAS
+                                    ALGUNAS PARADAS · {{ recorrido.cantidad_paradas }} EN TOTAL
                                 </span>
 
+                                {# recorrido es un modelo Recorrido; se previsualizan cuatro asociaciones aunque el total puede ser mayor. #}
                                 {% for parada_recorrido in recorrido.paradas_asociadas.all|slice:":4" %}
                                     <div class="bt-route-preview-stop">
                                         <span class="bt-stop-order">

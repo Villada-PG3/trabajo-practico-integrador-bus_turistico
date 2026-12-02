@@ -53,27 +53,56 @@
                 <div class="bt-hero-visual">
 
                     <div class="bt-visual-topline">
-                        <span>BUENOS AIRES / EXPLORÁ</span>
-                        <span>01 — 03</span>
+                        <span>
+                            BUENOS AIRES /
+                            {% if recorrido_destacado %}
+                                {{ recorrido_destacado.nombre|upper }}
+                            {% else %}
+                                EXPLORÁ
+                            {% endif %}
+                        </span>
+                        <span>
+                            {% if recorrido_destacado %}
+                                {% with total_paradas=recorrido_destacado.cantidad_paradas %}
+                                    {% if total_paradas == 1 %}
+                                        1 PARADA
+                                    {% else %}
+                                        {{ total_paradas }} PARADAS
+                                    {% endif %}
+                                {% endwith %}
+                            {% else %}
+                                SIN RECORRIDOS
+                            {% endif %}
+                        </span>
                     </div>
 
                     <div class="bt-route-art">
                         <div class="bt-route-glow"></div>
 
-                        <div class="bt-route-stop bt-route-stop-one">
-                            <span class="bt-route-number">01</span>
-                            <span class="bt-route-name">Plaza de Mayo</span>
-                        </div>
-
-                        <div class="bt-route-stop bt-route-stop-two">
-                            <span class="bt-route-number">02</span>
-                            <span class="bt-route-name">Obelisco</span>
-                        </div>
-
-                        <div class="bt-route-stop bt-route-stop-three">
-                            <span class="bt-route-number">03</span>
-                            <span class="bt-route-name">Teatro Colón</span>
-                        </div>
+                        {# HomeView pasa un Recorrido real con sus RecorridoParada ordenadas. #}
+                        {% if recorrido_destacado %}
+                            {% for parada_asociada in recorrido_destacado.paradas_asociadas.all|slice:":3" %}
+                                <div class="bt-route-stop {% if forloop.first %}bt-route-stop-one{% elif forloop.counter == 2 %}bt-route-stop-two{% else %}bt-route-stop-three{% endif %}">
+                                    <span class="bt-route-number">
+                                        {{ parada_asociada.orden|stringformat:"02d" }}
+                                    </span>
+                                    <span class="bt-route-name"
+                                          title="{{ parada_asociada.parada.nombre }}">
+                                        {{ parada_asociada.parada.nombre|truncatechars:20 }}
+                                    </span>
+                                </div>
+                            {% empty %}
+                                <div class="bt-route-stop bt-route-stop-one">
+                                    <span class="bt-route-number">—</span>
+                                    <span class="bt-route-name">Sin paradas cargadas</span>
+                                </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="bt-route-stop bt-route-stop-one">
+                                <span class="bt-route-number">—</span>
+                                <span class="bt-route-name">Sin recorridos</span>
+                            </div>
+                        {% endif %}
 
                         <svg class="bt-route-line"
                              viewBox="0 0 480 380"
@@ -219,9 +248,17 @@
                     </h2>
 
                     <p>
-                        Desde Plaza de Mayo hasta el Obelisco,
-                        conectá los lugares más reconocidos
-                        de Buenos Aires con nuestros circuitos.
+                        {# Los extremos se toman de las asociaciones reales del recorrido, no de nombres fijos de ejemplo. #}
+                        {% if primera_parada and ultima_parada %}
+                            {% if primera_parada.pk == ultima_parada.pk %}
+                                Descubrí {{ primera_parada.parada.nombre }} y los lugares que podés visitar desde esta parada.
+                            {% else %}
+                                Desde {{ primera_parada.parada.nombre }} hasta {{ ultima_parada.parada.nombre }},
+                                conectá los lugares de Buenos Aires con nuestros circuitos.
+                            {% endif %}
+                        {% else %}
+                            Conocé los circuitos turísticos y las paradas disponibles para explorar Buenos Aires.
+                        {% endif %}
                     </p>
 
                     <a href="{% url 'paradas_list' %}"

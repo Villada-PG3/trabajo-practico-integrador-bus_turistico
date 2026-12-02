@@ -67,6 +67,7 @@
 
         <div class="row g-4">
 
+            {# AtractivoListView entrega modelos Atractivo en "atractivos"; q solo conserva el texto de búsqueda. #}
             {% for atractivo in atractivos %}
                 <div class="col-md-6 col-xl-4">
                     <article class="bt-place-card h-100">
@@ -92,8 +93,11 @@
                                 <span class="bt-card-small-label">
                                     DESCUBRÍ BUENOS AIRES
                                 </span>
-                                <span class="bt-rating">
-                                    ★ {{ atractivo.calificacion_estrellas|default:"5.0" }}
+                                {# atractivo es un modelo Atractivo; su propiedad estrellas muestra la calificación real, sin un valor de reemplazo. #}
+                                <span class="bt-rating"
+                                      title="Calificación: {{ atractivo.calificacion_estrellas }} de 5"
+                                      aria-label="Calificación {{ atractivo.calificacion }} de 5">
+                                    {{ atractivo.estrellas }}
                                 </span>
                             </div>
 

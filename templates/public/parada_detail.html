@@ -73,8 +73,9 @@
                         PARA SEGUIR EXPLORANDO
                     </span>
                     <h2 class="bt-catalog-heading">
-                        Atractivos cercanos
+                        Atractivos cercanos ({{ parada.cantidad_atractivos }})
                     </h2>
+                    {# cantidad_atractivos pertenece a Parada; ParadaDetailView precarga esta relación. #}
                 </div>
 
                 <div class="col-lg-4 text-lg-end">
@@ -86,6 +87,7 @@
             </div>
 
             <div class="row g-3">
+                {# La relación atractivos pertenece al modelo Parada y el queryset se precarga en ParadaDetailView. #}
                 {% for atractivo in parada.atractivos.all %}
                     <div class="col-md-6">
                         <div class="bt-nearby-card">
@@ -97,8 +99,11 @@
                             </div>
 
                             <div class="bt-nearby-meta">
-                                <span>
-                                    ★ {{ atractivo.calificacion_estrellas|default:"5.0" }}
+                                {# atractivo es el Atractivo relacionado con esta parada; se muestran sus estrellas reales. #}
+                                <span class="bt-rating"
+                                      title="Calificación: {{ atractivo.calificacion_estrellas }} de 5"
+                                      aria-label="Calificación {{ atractivo.calificacion }} de 5">
+                                    {{ atractivo.estrellas }}
                                 </span>
                                 <a href="{% url 'atractivo_detail' atractivo.pk %}"
                                    aria-label="Ver {{ atractivo.nombre }}">

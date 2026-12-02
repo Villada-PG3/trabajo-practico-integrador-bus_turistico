@@ -186,7 +186,7 @@ python manage.py test
 ├── recorridos/              Aplicación principal
 │   ├── models.py            Modelos (Recorrido, Parada, Atractivo, Autobus, Chofer, Viaje, ...)
 │   ├── views.py             Vistas basadas en clases (CBV)
-│   ├── forms*.py            Formularios con validaciones
+│   ├── forms.py              Formularios con validaciones
 │   ├── urls.py              Rutas de la aplicación
 │   ├── admin.py             Configuración del admin de Django
 │   ├── tests.py             Tests automáticos
