@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% load static %}
+
+{% block title %}Mapa-{{ recorrido.color }}-{{ compra.codigo }}{% endblock %}
+
+{% block navbar %}
+<nav class="navbar bt-admin-navbar bt-no-print">
+    <div class="container">
+        <a href="{% url 'home' %}" class="bt-admin-brand">
+            <span class="bt-admin-brand-icon">B.</span>
+            <span>Bus Turístico</span>
+        </a>
+        <a href="{% url 'boleto_detail' compra.codigo %}" class="btn bt-admin-nav-button">
+            ← Volver al boleto
+        </a>
+    </div>
+</nav>
+{% endblock %}
+
+{% block content %}
+<section class="bt-admin-page bt-boleto-pdf">
+    <div class="container">
+
+        <header class="bt-ticket-header mb-3">
+            <span class="bt-ticket-logo">B.</span>
+            <div>
+                <span class="bt-ticket-brand">BUS TURÍSTICO</span>
+                <span class="bt-ticket-brand-subtitle">BUENOS AIRES · ARGENTINA</span>
+            </div>
+        </header>
+
+        {% include "public/_boleto_datos.html" %}
+
+        <div class="mt-3">
+            {% include "public/_mapa_recorrido.html" %}
+        </div>
+
+        <h2 class="bt-mapa-subtitulo mt-3">Paradas del recorrido</h2>
+        <ol class="bt-boleto-pdf-paradas">
+            {% for rp in recorrido.paradas_asociadas.all %}
+                <li>
+                    <strong>{{ rp.parada.nombre }}</strong> — {{ rp.parada.direccion }}
+                    {% if rp.parada.atractivos.all %}
+                        <br><small>Atractivos: {% for a in rp.parada.atractivos.all %}{{ a.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}</small>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ol>
+
+        <div class="bt-ticket-actions bt-no-print">
+            <button type="button" class="btn bt-admin-primary" onclick="window.print()">
+                Guardar como PDF
+            </button>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block footer %}{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/mapa.css' %}">
+{% endblock %}
+
+{% block extra_js %}
+{# Abre el diálogo de impresión: en "Destino" se elige "Guardar como PDF". #}
+<script>
+    window.addEventListener('load', function () { window.print(); });
+</script>
+{% endblock %}

@@ -13,6 +13,7 @@ from .models import (
     Atractivo,
     Autobus,
     Chofer,
+    Compra,
     Parada,
     ParadaAtractivo,
     Recorrido,
@@ -431,3 +432,103 @@ class MapaRecorridoTests(TestCase):
 
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, "todavía no tiene paradas para mostrar")
+
+class MapaClienteTests(TestCase):
+    """Mapa general, recomendación de recorridos, boletos y galerías."""
+
+    def setUp(self):
+        self.museo = Atractivo.objects.create(nombre="Museo", calificacion=5)
+        self.plaza = Atractivo.objects.create(nombre="Plaza", calificacion=4)
+        self.estadio = Atractivo.objects.create(nombre="Estadio", calificacion=3)
+
+        p1 = Parada.objects.create(nombre="Centro", direccion="Calle 1")
+        p2 = Parada.objects.create(nombre="Puerto", direccion="Calle 2")
+        p3 = Parada.objects.create(nombre="Barrio", direccion="Calle 3")
+        ParadaAtractivo.objects.create(parada=p1, atractivo=self.museo)
+        ParadaAtractivo.objects.create(parada=p2, atractivo=self.plaza)
+        ParadaAtractivo.objects.create(parada=p3, atractivo=self.estadio)
+
+        self.rojo = Recorrido.objects.create(
+            color="Rojo", color_hex="#ff0000", hora_inicio="08:00",
+            hora_fin="18:00", duracion_aproximada=60,
+        )
+        self.azul = Recorrido.objects.create(
+            color="Azul", color_hex="#0000ff", hora_inicio="08:00",
+            hora_fin="18:00", duracion_aproximada=90,
+        )
+        RecorridoParada.objects.create(recorrido=self.rojo, parada=p1, orden=1)
+        RecorridoParada.objects.create(recorrido=self.rojo, parada=p2, orden=2)
+        RecorridoParada.objects.create(recorrido=self.azul, parada=p3, orden=1)
+
+        bus = Autobus.objects.create(patente="AA1", numero_unidad=7, fecha_compra=timezone.localdate())
+        chofer = Chofer.objects.create(nombre="Ana", apellido="Paz")
+        self.viaje = Viaje.objects.create(
+            bus=bus, chofer=chofer, recorrido=self.rojo,
+            fecha_hora_inicio_programada=timezone.now(),
+        )
+
+    def test_recomienda_el_recorrido_con_mas_atractivos(self):
+        url = reverse("mapa") + f"?atractivos={self.museo.pk}&atractivos={self.plaza.pk}"
+        respuesta = self.client.get(url)
+        self.assertEqual(respuesta.status_code, 200)
+        recomendacion = respuesta.context["recomendacion"]
+        self.assertEqual(recomendacion["recorrido"], self.rojo)
+        self.assertTrue(recomendacion["completo"])
+
+    def test_filtrar_recorridos(self):
+        respuesta = self.client.get(reverse("mapa") + f"?recorridos={self.azul.pk}")
+        mapas = respuesta.context["mapa"]["mapas"]
+        self.assertEqual([m["recorrido"] for m in mapas], [self.azul])
+
+    def test_comprar_boleto_y_ver_bus(self):
+        respuesta = self.client.post(reverse("compra_create", args=[self.rojo.pk]), {
+            "viaje": self.viaje.pk,
+            "nombre_cliente": "Cliente",
+            "email": "cliente@example.com",
+            "cantidad_pasajeros": 2,
+        })
+        compra = Compra.objects.get()
+        self.assertRedirects(respuesta, reverse("boleto_detail", args=[compra.codigo]))
+
+        self.viaje.iniciar()
+        Viaje.objects.filter(pk=self.viaje.pk).update(
+            fecha_hora_inicio_real=timezone.now() - timedelta(minutes=30)
+        )
+        datos = self.client.get(reverse("boleto_ubicacion", args=[compra.codigo])).json()
+        self.assertEqual(datos["bus"]["avance"], 50)
+        self.assertEqual(datos["bus"]["parada_actual"], 1)
+
+        self.assertContains(self.client.get(reverse("boleto_pdf", args=[compra.codigo])), "window.print")
+
+    def test_no_se_compran_viajes_de_otro_recorrido(self):
+        self.client.post(reverse("compra_create", args=[self.azul.pk]), {
+            "viaje": self.viaje.pk, "nombre_cliente": "X",
+            "email": "x@example.com", "cantidad_pasajeros": 1,
+        })
+        self.assertFalse(Compra.objects.exists())
+
+    def test_cargar_varias_imagenes(self):
+        import base64, shutil, tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        from django.utils.datastructures import MultiValueDict
+        from .forms import ParadaForm
+
+        gif = base64.b64decode("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==")
+        carpeta = tempfile.mkdtemp()
+        try:
+            with override_settings(MEDIA_ROOT=carpeta):
+                parada = Parada.objects.get(nombre="Centro")
+                form = ParadaForm(
+                    data={"nombre": "Centro", "direccion": "Calle 1", "descripcion": ""},
+                    files=MultiValueDict({"imagenes": [
+                        SimpleUploadedFile("a.gif", gif, "image/gif"),
+                        SimpleUploadedFile("b.gif", gif, "image/gif"),
+                    ]}),
+                    instance=parada,
+                )
+                self.assertTrue(form.is_valid(), form.errors)
+                form.save()
+                self.assertEqual(parada.imagenes.count(), 2)
+        finally:
+            shutil.rmtree(carpeta, ignore_errors=True)

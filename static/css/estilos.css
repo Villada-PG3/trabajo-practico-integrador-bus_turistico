@@ -3965,3 +3965,28 @@ a {
         animation: none;
     }
 }
+
+
+/* =====================================================
+   Galerías de imágenes
+   ===================================================== */
+
+.bt-galeria {
+    margin-top: 3rem;
+}
+
+.bt-galeria-grilla,
+.bt-galeria-admin {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: .75rem;
+    margin-top: 1rem;
+}
+
+.bt-galeria-grilla img,
+.bt-galeria-admin img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: 14px;
+}

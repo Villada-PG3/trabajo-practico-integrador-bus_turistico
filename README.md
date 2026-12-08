@@ -20,9 +20,14 @@ Trabajo Práctico Integrador de Programación 2026.
 - Listado y detalle de **paradas**, con dirección, descripción, foto y atractivos cercanos.
 - Listado y detalle de **atractivos turísticos**, con su calificación en estrellas.
 - Buscadores en cada listado y página 404 personalizada.
+- **Mapa** (`/mapa/`): muestra los recorridos con sus paradas y los buses en circulación. Se puede filtrar qué recorridos ver y elegir atractivos para que el sistema **recomiende el recorrido** que pasa cerca de la mayor cantidad de ellos.
+- **Compra de boletos**: el cliente elige una salida del recorrido y recibe un código de boleto.
+- **Boleto** (`/boletos/<código>/`): mapa del recorrido comprado con la **ubicación estimada del bus** (se actualiza cada 20 segundos) y opción de **descargar el mapa en PDF** (se abre el diálogo de impresión del navegador → "Guardar como PDF").
+- **Galerías de imágenes**: paradas y atractivos admiten varias fotos además de la principal.
 
 **Panel de administración** (solo usuarios *staff*)
 
+- Carga de **varias imágenes a la vez** en paradas y atractivos, y opción de quitarlas.
 - Alta y edición de autobuses, choferes, reparaciones, recorridos, paradas y atractivos, con formularios validados. Se pueden agregar y quitar las paradas de cada recorrido y los atractivos de cada parada.
 - **Viajes:** programar un viaje (bus + chofer + recorrido + horario), iniciarlo y finalizarlo. No se puede asignar un bus que esté en reparación.
 - **Ticket de viaje:** se emite al finalizar el viaje, con los datos del viaje y la duración en minutos. Se puede imprimir.

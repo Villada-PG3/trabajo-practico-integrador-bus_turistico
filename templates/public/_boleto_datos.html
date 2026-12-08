@@ -1,0 +1,19 @@
+{# Parcial: datos del boleto. Recibe `compra`. #}
+<div class="bt-route-info-panel">
+    <div class="bt-route-info-item">
+        <span>CÓDIGO DE BOLETO</span>
+        <strong>{{ compra.codigo }}</strong>
+    </div>
+    <div class="bt-route-info-item">
+        <span>PASAJERO</span>
+        <strong>{{ compra.nombre_cliente }} ({{ compra.cantidad_pasajeros }})</strong>
+    </div>
+    <div class="bt-route-info-item">
+        <span>SALIDA</span>
+        <strong>{{ compra.viaje.fecha_hora_inicio_programada|date:"d/m/Y H:i" }} hs</strong>
+    </div>
+    <div class="bt-route-info-item">
+        <span>UNIDAD</span>
+        <strong>{{ compra.viaje.bus.numero_unidad }} ({{ compra.viaje.bus.patente }})</strong>
+    </div>
+</div>

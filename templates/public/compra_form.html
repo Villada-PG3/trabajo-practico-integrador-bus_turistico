@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}Comprar boleto · {{ recorrido.nombre }} | Bus Turístico{% endblock %}
+
+{% block content %}
+<section class="bt-catalog-section">
+    <div class="container">
+        <div class="bt-operation-form-layout">
+
+            <nav class="bt-detail-breadcrumb" aria-label="breadcrumb">
+                <a href="{% url 'home' %}">Inicio</a>
+                <span>/</span>
+                <a href="{% url 'recorrido_detail' recorrido.pk %}">{{ recorrido.nombre }}</a>
+                <span>/</span>
+                <span>Comprar boleto</span>
+            </nav>
+
+            <div class="bt-operation-form-heading">
+                <span class="bt-eyebrow">COMPRÁ TU BOLETO</span>
+                <h1 style="color: {{ recorrido.color_hex }};">{{ recorrido.nombre }}</h1>
+                <p>
+                    Elegí la salida y completá tus datos. Con el código del boleto
+                    vas a poder ver dónde está tu bus y descargar el mapa en PDF.
+                </p>
+            </div>
+
+            <div class="bt-operation-form-card">
+                {% if form.fields.viaje.queryset.exists %}
+                    <form method="post" class="bt-operation-form">
+                        {% csrf_token %}
+
+                        {% if form.non_field_errors %}
+                            <div class="alert alert-danger" role="alert">
+                                {% for error in form.non_field_errors %}
+                                    <p class="mb-1">{{ error }}</p>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+
+                        {% for field in form %}
+                            <div class="bt-operation-field">
+                                <label for="{{ field.id_for_label }}" class="bt-admin-label">
+                                    {{ field.label }}
+                                    {% if field.field.required %}<span class="bt-required">*</span>{% endif %}
+                                </label>
+                                {{ field }}
+                                {% for error in field.errors %}
+                                    <div class="text-danger small mt-2">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                        {% endfor %}
+
+                        <div class="bt-operation-form-footer">
+                            <a href="{% url 'recorrido_detail' recorrido.pk %}"
+                               class="btn bt-operation-secondary">Cancelar</a>
+                            <button type="submit" class="btn bt-admin-primary">
+                                Confirmar compra →
+                            </button>
+                        </div>
+                    </form>
+                {% else %}
+                    <div class="bt-empty-state">
+                        <h3>No hay salidas disponibles</h3>
+                        <p>
+                            Este recorrido todavía no tiene viajes programados.
+                            Volvé a intentarlo más tarde.
+                        </p>
+                        <a href="{% url 'mapa' %}" class="bt-text-back">← Volver al mapa</a>
+                    </div>
+                {% endif %}
+            </div>
+
+        </div>
+    </div>
+</section>
+{% endblock %}

@@ -1,5 +1,5 @@
 {% load l10n %}
-{# Parcial: mapa interactivo del recorrido. Recibe `recorrido` y `mapa`. #}
+{# Parcial: mapa interactivo del recorrido. Recibe `recorrido`, `mapa` y opcionalmente `bus`. #}
 <div class="bt-mapa-card"
      style="--route-color: {{ recorrido.color_hex|default:'#167d8d' }};">
 
@@ -41,6 +41,9 @@
                           transform="rotate(-45 {{ p.lx }} {{ p.ly }})">{{ p.etiqueta }}</text>
                 </g>
                 {% endfor %}
+
+                {# En el boleto del cliente se dibuja también su bus #}
+                {% if bus %}{% include "public/_bus_svg.html" %}{% endif %}
             </svg>
         </div>
         {% endlocalize %}

@@ -1,0 +1,24 @@
+{# Parcial: fotos de la galería de una parada o atractivo (relación `imagenes`). #}
+{% if object and object.imagenes.all %}
+    <div class="bt-tourism-current-image">
+        <div>
+            <span class="bt-admin-eyebrow">GALERÍA</span>
+            <h2>Imágenes cargadas ({{ object.imagenes.count }})</h2>
+            <p>
+                Para quitar alguna, marcala en "Quitar imágenes de la galería"
+                y guardá los cambios.
+            </p>
+        </div>
+
+        <div class="bt-galeria-admin">
+            {% for foto in object.imagenes.all %}
+                <a href="{{ foto.imagen.url }}" target="_blank" rel="noopener noreferrer">
+                    <img src="{{ foto.imagen.url }}"
+                         alt="{{ foto.imagen.name }}"
+                         title="{{ foto.imagen.name }}"
+                         loading="lazy">
+                </a>
+            {% endfor %}
+        </div>
+    </div>
+{% endif %}
