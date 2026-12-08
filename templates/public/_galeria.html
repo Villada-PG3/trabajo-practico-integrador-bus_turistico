@@ -1,0 +1,17 @@
+{# Parcial: galería pública. Recibe `imagenes` (queryset de ImagenParada o ImagenAtractivo) y `nombre`. #}
+{% if imagenes %}
+    <section class="bt-galeria">
+        <span class="bt-eyebrow">GALERÍA</span>
+        <h2 class="bt-catalog-heading">Más fotos de {{ nombre }}</h2>
+
+        <div class="bt-galeria-grilla">
+            {% for foto in imagenes %}
+                <a href="{{ foto.imagen.url }}" target="_blank" rel="noopener noreferrer">
+                    <img src="{{ foto.imagen.url }}"
+                         alt="Foto {{ forloop.counter }} de {{ nombre }}"
+                         loading="lazy">
+                </a>
+            {% endfor %}
+        </div>
+    </section>
+{% endif %}

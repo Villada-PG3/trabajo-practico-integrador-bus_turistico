@@ -11,9 +11,10 @@ Todas las coordenadas son del SVG (viewBox de ANCHO x ALTO).
 import math
 
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.text import Truncator
 
-from .models import RecorridoParada
+from .models import Recorrido, RecorridoParada, Viaje
 
 # ---------------------------------------------------------------
 # Geometria del circuito
@@ -154,3 +155,126 @@ def construir_mapa(recorrido):
         "puntos": puntos,
         "datos": datos,
     }
+
+
+# ---------------------------------------------------------------
+# Posicion del bus
+# ---------------------------------------------------------------
+def posicion_bus(viaje, cantidad_paradas):
+    """
+    Estima donde esta el bus de un viaje sobre el circuito.
+
+    No hay GPS: se calcula con el tiempo transcurrido desde el inicio real
+    y la duracion aproximada del recorrido. Devuelve None si el viaje no
+    esta programado ni en curso.
+    """
+    if viaje.estado == "PROGRAMADO":
+        avance = 0.0
+        texto = (
+            "Esperando en la primera parada. Sale el "
+            f"{timezone.localtime(viaje.fecha_hora_inicio_programada):%d/%m a las %H:%M} hs."
+        )
+    elif viaje.estado == "EN_CURSO" and viaje.fecha_hora_inicio_real:
+        transcurrido = (timezone.now() - viaje.fecha_hora_inicio_real).total_seconds() / 60
+        avance = min(max(transcurrido / viaje.recorrido.duracion_aproximada, 0), 0.99)
+        texto = f"En viaje: completó el {round(avance * 100)}% del circuito."
+    else:
+        return None
+
+    x, y = punto_en_circuito(avance * LARGO_CIRCUITO)
+    parada_actual = int(avance * cantidad_paradas) if cantidad_paradas else None
+
+    return {
+        "id_viaje": viaje.pk,
+        "unidad": viaje.bus.numero_unidad,
+        "estado": viaje.get_estado_display(),
+        "x": round(x, 1),
+        "y": round(y, 1),
+        "avance": round(avance * 100),
+        "parada_actual": parada_actual,
+        "texto": texto,
+    }
+
+
+def buses_del_recorrido(recorrido, cantidad_paradas):
+    """Posiciones de los buses en curso del recorrido."""
+    viajes = (
+        Viaje.objects.filter(recorrido=recorrido, estado="EN_CURSO")
+        .select_related("bus", "recorrido")
+    )
+    return [p for p in (posicion_bus(v, cantidad_paradas) for v in viajes) if p]
+
+
+# ---------------------------------------------------------------
+# Recomendacion de recorridos segun los atractivos elegidos
+# ---------------------------------------------------------------
+def recomendar_recorridos(atractivos):
+    """
+    Ordena los recorridos segun cuantos de los atractivos elegidos se
+    pueden visitar bajando en alguna de sus paradas. Ante empate, gana el
+    recorrido mas corto. Solo devuelve recorridos con al menos un atractivo.
+    """
+    elegidos = {a.pk for a in atractivos}
+    if not elegidos:
+        return []
+
+    resultado = []
+    recorridos = Recorrido.objects.prefetch_related(
+        "paradas_asociadas__parada__atractivos"
+    )
+    for recorrido in recorridos:
+        cubiertos, paradas = set(), []
+        for rp in recorrido.paradas_asociadas.all():
+            cerca = [a for a in rp.parada.atractivos.all() if a.pk in elegidos]
+            if cerca:
+                cubiertos.update(a.pk for a in cerca)
+                paradas.append({"orden": rp.orden, "parada": rp.parada, "atractivos": cerca})
+        if cubiertos:
+            resultado.append({
+                "recorrido": recorrido,
+                "cubiertos": len(cubiertos),
+                "faltantes": [a for a in atractivos if a.pk not in cubiertos],
+                "paradas": sorted(paradas, key=lambda p: p["orden"]),
+                "completo": cubiertos == elegidos,
+            })
+
+    resultado.sort(key=lambda r: (-r["cubiertos"], r["recorrido"].duracion_aproximada))
+    return resultado
+
+
+# ---------------------------------------------------------------
+# Mapa general: varios recorridos, sus paradas y sus buses
+# ---------------------------------------------------------------
+def construir_mapa_general(recorridos, atractivos_elegidos=()):
+    """
+    Arma un mapa compacto por cada recorrido, con sus paradas, los buses
+    que estan circulando y las paradas destacadas por tener alguno de los
+    atractivos que eligio el cliente.
+    """
+    elegidos = {a.pk for a in atractivos_elegidos}
+    mapas = []
+    for recorrido in recorridos:
+        asociadas = list(recorrido.paradas_asociadas.all())
+        cantidad = len(asociadas)
+        puntos = []
+        for indice, rp in enumerate(asociadas):
+            x, y = punto_en_circuito(indice * LARGO_CIRCUITO / cantidad)
+            lx, ly, ancla = _posicion_etiqueta(x, y)
+            destacada = any(a.pk in elegidos for a in rp.parada.atractivos.all())
+            puntos.append({
+                "numero": f"{indice + 1:02d}",
+                "nombre": rp.parada.nombre,
+                "etiqueta": Truncator(rp.parada.nombre).chars(22),
+                "url": reverse("parada_detail", args=[rp.parada.pk]),
+                "destacada": destacada,
+                "x": round(x, 1), "y": round(y, 1),
+                "lx": round(lx, 1), "ly": round(ly, 1),
+                "ancla": ancla,
+            })
+        mapas.append({
+            "recorrido": recorrido,
+            "puntos": puntos,
+            "buses": buses_del_recorrido(recorrido, cantidad),
+        })
+
+    return {"ancho": ANCHO, "alto": ALTO, "trazado": TRAZADO, "mapas": mapas}

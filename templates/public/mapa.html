@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+
+{% load static l10n %}
+
+{% block title %}Mapa | Bus Turístico{% endblock %}
+
+{% block content %}
+
+<section class="bt-catalog-hero">
+    <div class="container">
+        <nav aria-label="breadcrumb" class="bt-catalog-breadcrumb">
+            <a href="{% url 'home' %}">Inicio</a>
+            <span>/</span>
+            <span>Mapa</span>
+        </nav>
+
+        <div class="row align-items-end g-4">
+            <div class="col-lg-8">
+                <span class="bt-eyebrow bt-eyebrow-light">MAPA EN VIVO</span>
+                <h1 class="bt-catalog-title">
+                    Buses, paradas
+                    <span>y recorridos.</span>
+                </h1>
+            </div>
+            <div class="col-lg-4">
+                <p class="bt-catalog-description">
+                    Elegí los atractivos que te gustaría conocer y te
+                    recomendamos el recorrido ideal. También podés ver por
+                    dónde van los buses en este momento.
+                </p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="bt-catalog-section">
+    <div class="container">
+
+        <div class="row g-4">
+
+            {# ---------- Filtros ---------- #}
+            <div class="col-lg-4">
+                <form method="get" class="bt-mapa-filtros">
+                    <h2 class="bt-mapa-filtros-titulo">{{ form.atractivos.label }}</h2>
+                    <div class="bt-mapa-opciones">
+                        {% for opcion in form.atractivos %}
+                            <label class="bt-mapa-opcion">
+                                {{ opcion.tag }}
+                                <span>{{ opcion.choice_label }}</span>
+                            </label>
+                        {% empty %}
+                            <p class="text-muted small">Todavía no hay atractivos cargados.</p>
+                        {% endfor %}
+                    </div>
+
+                    <h2 class="bt-mapa-filtros-titulo mt-4">{{ form.recorridos.label }}</h2>
+                    <p class="form-text mt-0">{{ form.recorridos.help_text }}</p>
+                    <div class="bt-mapa-opciones">
+                        {% for opcion in form.recorridos %}
+                            <label class="bt-mapa-opcion">
+                                {{ opcion.tag }}
+                                <span>{{ opcion.choice_label }}</span>
+                            </label>
+                        {% endfor %}
+                    </div>
+
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="btn bt-admin-primary flex-grow-1">
+                            Aplicar
+                        </button>
+                        <a href="{% url 'mapa' %}" class="btn bt-operation-secondary">
+                            Limpiar
+                        </a>
+                    </div>
+                </form>
+
+                <form method="get" action="{% url 'boleto_buscar' %}" class="bt-mapa-filtros mt-4">
+                    <h2 class="bt-mapa-filtros-titulo">¿Ya compraste tu boleto?</h2>
+                    <p class="form-text mt-0">
+                        Ingresá el código para ver dónde está tu bus y descargar el mapa.
+                    </p>
+                    <div class="d-flex gap-2">
+                        <label for="codigo-boleto" class="visually-hidden">Código del boleto</label>
+                        <input id="codigo-boleto" type="text" name="codigo"
+                               class="form-control" placeholder="Ej: A1B2C3D4E5" required>
+                        <button type="submit" class="btn bt-search-button">Ver</button>
+                    </div>
+                </form>
+            </div>
+
+            {# ---------- Recomendación y mapas ---------- #}
+            <div class="col-lg-8">
+
+                {% if atractivos_elegidos %}
+                    <div class="bt-recomendacion">
+                        {% if recomendacion %}
+                            <span class="bt-eyebrow">TE RECOMENDAMOS</span>
+                            <h2 class="bt-catalog-heading"
+                                style="color: {{ recomendacion.recorrido.color_hex }};">
+                                {{ recomendacion.recorrido.nombre }}
+                            </h2>
+                            <p>
+                                Con este recorrido podés ver
+                                <strong>{{ recomendacion.cubiertos }} de {{ atractivos_elegidos|length }}</strong>
+                                atractivos elegidos, en {{ recomendacion.recorrido.duracion_aproximada }} minutos.
+                            </p>
+
+                            <ul class="bt-recomendacion-paradas">
+                                {% for item in recomendacion.paradas %}
+                                    <li>
+                                        <strong>Parada {{ item.orden }} · {{ item.parada.nombre }}:</strong>
+                                        {% for atractivo in item.atractivos %}{{ atractivo.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                                    </li>
+                                {% endfor %}
+                            </ul>
+
+                            {% if recomendacion.faltantes %}
+                                <p class="small text-muted mb-2">
+                                    No incluye:
+                                    {% for atractivo in recomendacion.faltantes %}{{ atractivo.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}.
+                                </p>
+                            {% endif %}
+
+                            <div class="d-flex flex-wrap gap-2 mt-3">
+                                <a href="{% url 'compra_create' recomendacion.recorrido.pk %}"
+                                   class="btn bt-admin-primary">Comprar boleto →</a>
+                                <a href="{% url 'recorrido_detail' recomendacion.recorrido.pk %}"
+                                   class="btn bt-operation-secondary">Ver recorrido</a>
+                            </div>
+
+                            {% if alternativas %}
+                                <p class="small mt-3 mb-0">
+                                    Otras opciones:
+                                    {% for alt in alternativas %}
+                                        <a href="{% url 'recorrido_detail' alt.recorrido.pk %}">{{ alt.recorrido.nombre }}</a>
+                                        ({{ alt.cubiertos }}){% if not forloop.last %}, {% endif %}
+                                    {% endfor %}
+                                </p>
+                            {% endif %}
+                        {% else %}
+                            <h2 class="bt-catalog-heading">Sin coincidencias</h2>
+                            <p class="mb-0">
+                                Ningún recorrido pasa por paradas cercanas a los atractivos elegidos.
+                            </p>
+                        {% endif %}
+                    </div>
+                {% endif %}
+
+                <div class="bt-mapa-leyenda mb-3">
+                    <span><i class="bt-mapa-punto"></i> Parada</span>
+                    <span><i class="bt-mapa-punto es-destacada"></i> Tiene un atractivo elegido</span>
+                    <span><i class="bt-mapa-bus-icono">B</i> Bus en circulación</span>
+                </div>
+
+                {% localize off %}
+                {% for item in mapa.mapas %}
+                    <div class="bt-mapa-card mb-4{% if recomendacion and recomendacion.recorrido.pk == item.recorrido.pk %} es-recomendado{% endif %}"
+                         style="--route-color: {{ item.recorrido.color_hex|default:'#167d8d' }};">
+
+                        <div class="bt-mapa-header d-flex justify-content-between align-items-start flex-wrap gap-2">
+                            <div>
+                                <span class="bt-eyebrow">
+                                    CADA {{ item.recorrido.frecuencia_minutos }} MIN ·
+                                    {{ item.recorrido.hora_inicio|time:"H:i" }} A {{ item.recorrido.hora_fin|time:"H:i" }} HS
+                                </span>
+                                <h2 class="bt-mapa-title">{{ item.recorrido.nombre|upper }}</h2>
+                            </div>
+                            <span class="bt-mapa-contador">
+                                {{ item.buses|length }} bus{{ item.buses|length|pluralize:"es" }} en circulación
+                            </span>
+                        </div>
+
+                        {% if item.puntos %}
+                            <div class="bt-mapa-scroll">
+                                <svg class="bt-mapa-svg" viewBox="0 0 {{ mapa.ancho }} {{ mapa.alto }}"
+                                     role="group" aria-label="Mapa del {{ item.recorrido.nombre }}">
+                                    <path class="bt-mapa-linea" d="{{ mapa.trazado }}"/>
+
+                                    {% for p in item.puntos %}
+                                        <a href="{{ p.url }}" class="bt-mapa-parada{% if p.destacada %} es-destacada{% endif %}">
+                                            <title>{{ p.nombre }}</title>
+                                            <circle cx="{{ p.x }}" cy="{{ p.y }}" r="16"/>
+                                            <text class="bt-mapa-numero" x="{{ p.x }}" y="{{ p.y }}"
+                                                  text-anchor="middle" dominant-baseline="central">{{ p.numero }}</text>
+                                            <text class="bt-mapa-etiqueta" x="{{ p.lx }}" y="{{ p.ly }}"
+                                                  text-anchor="{{ p.ancla }}"
+                                                  transform="rotate(-45 {{ p.lx }} {{ p.ly }})">{{ p.etiqueta }}</text>
+                                        </a>
+                                    {% endfor %}
+
+                                    {% for bus in item.buses %}
+                                        {% include "public/_bus_svg.html" %}
+                                    {% endfor %}
+                                </svg>
+                            </div>
+                        {% else %}
+                            <div class="bt-empty-state">
+                                <h3>Sin paradas asignadas</h3>
+                                <p>Este circuito todavía no tiene paradas para mostrar.</p>
+                            </div>
+                        {% endif %}
+
+                        <div class="d-flex flex-wrap gap-3 mt-2">
+                            <a href="{% url 'recorrido_detail' item.recorrido.pk %}" class="bt-catalog-link">
+                                Ver recorrido <span aria-hidden="true">↗</span>
+                            </a>
+                            <a href="{% url 'compra_create' item.recorrido.pk %}" class="bt-catalog-link">
+                                Comprar boleto <span aria-hidden="true">↗</span>
+                            </a>
+                        </div>
+                    </div>
+                {% empty %}
+                    <div class="bt-empty-state">
+                        <h3>No hay recorridos para mostrar</h3>
+                        <p>Probá quitando los filtros.</p>
+                    </div>
+                {% endfor %}
+                {% endlocalize %}
+            </div>
+        </div>
+    </div>
+</section>
+
+{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/mapa.css' %}">
+{% endblock %}

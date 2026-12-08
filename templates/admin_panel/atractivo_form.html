@@ -82,7 +82,7 @@
                             {{ field }}
                         {% else %}
                             <div class="bt-operation-field">
-                                {% if field.field.widget.input_type == "checkbox" %}
+                                {% if field.field.widget.input_type == "checkbox" and not field.field.widget.allow_multiple_selected %}
                                     <div class="bt-admin-checkbox-field">
                                         <div class="form-check">
                                             {{ field }}
@@ -156,6 +156,8 @@
                     </a>
                 </div>
             {% endif %}
+
+            {% include "admin_panel/_galeria_actual.html" %}
 
         </div>
     </div>

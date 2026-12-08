@@ -2,6 +2,7 @@ from django.contrib import admin
 from .models import (
     Chofer, Autobus, Recorrido, Parada, Atractivo,
     RecorridoParada, ParadaAtractivo, Viaje, Reparacion,
+    Compra, ImagenAtractivo, ImagenParada,
 )
 
 
@@ -13,6 +14,16 @@ class RecorridoParadaInline(admin.TabularInline):
 
 class ParadaAtractivoInline(admin.TabularInline):
     model = ParadaAtractivo
+    extra = 1
+
+
+class ImagenParadaInline(admin.TabularInline):
+    model = ImagenParada
+    extra = 1
+
+
+class ImagenAtractivoInline(admin.TabularInline):
+    model = ImagenAtractivo
     extra = 1
 
 
@@ -39,7 +50,7 @@ class RecorridoAdmin(admin.ModelAdmin):
 class ParadaAdmin(admin.ModelAdmin):
     list_display = ("id_parada", "nombre", "direccion")
     search_fields = ("nombre", "direccion")
-    inlines = [ParadaAtractivoInline]
+    inlines = [ParadaAtractivoInline, ImagenParadaInline]
 
 
 @admin.register(Atractivo)
@@ -47,6 +58,7 @@ class AtractivoAdmin(admin.ModelAdmin):
     list_display = ("id_atractivo", "nombre", "calificacion")
     list_filter = ("calificacion",)
     search_fields = ("nombre",)
+    inlines = [ImagenAtractivoInline]
 
 
 @admin.register(RecorridoParada)
@@ -73,3 +85,9 @@ class ViajeAdmin(admin.ModelAdmin):
 class ReparacionAdmin(admin.ModelAdmin):
     list_display = ("id_reparacion", "bus", "fecha_inicio", "fecha_fin")
     list_filter = ("bus",)
+
+@admin.register(Compra)
+class CompraAdmin(admin.ModelAdmin):
+    list_display = ("codigo", "nombre_cliente", "email", "cantidad_pasajeros", "viaje", "creado_en")
+    search_fields = ("codigo", "nombre_cliente", "email")
+    readonly_fields = ("codigo",)

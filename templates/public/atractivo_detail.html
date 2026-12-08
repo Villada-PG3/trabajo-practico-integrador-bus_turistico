@@ -83,6 +83,8 @@
         </div>
 
         <!-- Paradas asociadas -->
+        {% include "public/_galeria.html" with imagenes=atractivo.imagenes.all nombre=atractivo.nombre %}
+
         <section class="bt-nearby-section">
 
             <div class="row align-items-end gy-3 mb-4">

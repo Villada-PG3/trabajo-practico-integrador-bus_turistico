@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import (
     Avg, Count, DurationField, ExpressionWrapper, F, Prefetch, Q,
 )
+from django.http import JsonResponse
 from django.shortcuts import redirect, get_object_or_404
 from django.urls import reverse_lazy
 from django.views import View
@@ -25,6 +26,8 @@ from .forms import (
     AtractivoForm,
     AutobusForm,
     ChoferForm,
+    CompraForm,
+    MapaFiltroForm,
     ParadaAtractivoForm,
     ParadaForm,
     RecorridoForm,
@@ -33,11 +36,13 @@ from .forms import (
     ViajeForm,
 )
 from .models import (
-    Atractivo, Autobus, Chofer, Parada, ParadaAtractivo, Recorrido,
+    Atractivo, Autobus, Chofer, Compra, Parada, ParadaAtractivo, Recorrido,
     RecorridoParada, Reparacion, Viaje,
 )
 from .roles import puede, roles_de, viajes_visibles
-from .mapa import construir_mapa
+from .mapa import (
+    construir_mapa, construir_mapa_general, posicion_bus, recomendar_recorridos,
+)
 from django.utils import timezone
 
 
@@ -181,7 +186,7 @@ class ParadaDetailView(DetailView):
 
     def get_queryset(self):
         return super().get_queryset().prefetch_related(
-            "atractivos"
+            "atractivos", "imagenes"
         )
 
 
@@ -204,8 +209,143 @@ class AtractivoDetailView(DetailView):
 
     def get_queryset(self):
         return super().get_queryset().prefetch_related(
-            "paradas"
+            "paradas", "imagenes"
         )
+
+
+# ---------------------------------------------------------------
+# Mapa general, recomendacion y compra de boletos
+# ---------------------------------------------------------------
+
+class MapaView(TemplateView):
+    """
+    Muestra los recorridos con sus paradas y los buses en circulacion.
+    Con ?recorridos= se filtran los recorridos a ver y con ?atractivos=
+    se recomienda el recorrido que mejor cubre esos atractivos.
+    """
+    template_name = "public/mapa.html"
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        form = MapaFiltroForm(self.request.GET or None)
+
+        elegidos_recorridos, elegidos_atractivos = [], []
+        if form.is_valid():
+            elegidos_recorridos = list(form.cleaned_data["recorridos"])
+            elegidos_atractivos = list(form.cleaned_data["atractivos"])
+
+        recorridos = Recorrido.objects.prefetch_related(
+            Prefetch(
+                "paradas_asociadas",
+                queryset=RecorridoParada.objects.select_related("parada")
+                .prefetch_related("parada__atractivos").order_by("orden"),
+            )
+        )
+        if elegidos_recorridos:
+            recorridos = recorridos.filter(pk__in=[r.pk for r in elegidos_recorridos])
+
+        recomendaciones = recomendar_recorridos(elegidos_atractivos)
+
+        contexto.update(
+            form=form,
+            mapa=construir_mapa_general(recorridos, elegidos_atractivos),
+            atractivos_elegidos=elegidos_atractivos,
+            recomendacion=recomendaciones[0] if recomendaciones else None,
+            alternativas=recomendaciones[1:4],
+        )
+        return contexto
+
+
+class CompraCreateView(CreateView):
+    """El cliente compra un boleto para una salida del recorrido."""
+    model = Compra
+    form_class = CompraForm
+    template_name = "public/compra_form.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        self.recorrido = get_object_or_404(Recorrido, pk=kwargs["pk"])
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["recorrido"] = self.recorrido
+        return kwargs
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto["recorrido"] = self.recorrido
+        return contexto
+
+    def form_valid(self, form):
+        messages.success(
+            self.request,
+            "¡Compra realizada! Guardá el código de tu boleto para consultarlo después."
+        )
+        return super().form_valid(form)
+
+    def get_success_url(self):
+        return reverse_lazy("boleto_detail", args=[self.object.codigo])
+
+
+class BoletoBuscarView(View):
+    """Formulario simple para que el cliente busque su boleto por codigo."""
+
+    def get(self, request):
+        codigo = request.GET.get("codigo", "").strip().upper()
+        if codigo:
+            if Compra.objects.filter(codigo=codigo).exists():
+                return redirect("boleto_detail", codigo=codigo)
+            messages.error(request, "No encontramos un boleto con ese código.")
+        return redirect("mapa")
+
+
+class BoletoMixin:
+    model = Compra
+    slug_field = "codigo"
+    slug_url_kwarg = "codigo"
+    context_object_name = "compra"
+
+    def get_queryset(self):
+        return Compra.objects.select_related(
+            "viaje__bus", "viaje__recorrido", "viaje__chofer"
+        )
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        recorrido = Recorrido.objects.prefetch_related(
+            Prefetch(
+                "paradas_asociadas",
+                queryset=RecorridoParada.objects.select_related("parada")
+                .prefetch_related("parada__atractivos").order_by("orden"),
+            )
+        ).get(pk=self.object.viaje.recorrido_id)
+        mapa = construir_mapa(recorrido)
+        contexto.update(
+            recorrido=recorrido,
+            mapa=mapa,
+            bus=posicion_bus(self.object.viaje, len(mapa["puntos"])),
+        )
+        return contexto
+
+
+class BoletoDetailView(BoletoMixin, DetailView):
+    """Boleto del cliente: mapa del recorrido con la ubicacion de su bus."""
+    template_name = "public/boleto_detail.html"
+
+
+class BoletoMapaPdfView(BoletoMixin, DetailView):
+    """
+    Version para imprimir del mapa del boleto. Se abre el dialogo de
+    impresion del navegador, donde se elige "Guardar como PDF".
+    """
+    template_name = "public/boleto_pdf.html"
+
+
+class BoletoUbicacionView(BoletoMixin, DetailView):
+    """Devuelve en JSON la posicion actual del bus (se consulta cada 20 s)."""
+
+    def render_to_response(self, context, **response_kwargs):
+        return JsonResponse({"bus": context["bus"]})
 
 
 # ---------------------------------------------------------------

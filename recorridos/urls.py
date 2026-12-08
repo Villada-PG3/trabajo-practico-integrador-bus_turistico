@@ -12,6 +12,12 @@ urlpatterns = [
     path('paradas/<int:pk>/', views.ParadaDetailView.as_view(), name='parada_detail'),
     path('atractivos/', views.AtractivoListView.as_view(), name='atractivos_list'),
     path('atractivos/<int:pk>/', views.AtractivoDetailView.as_view(), name='atractivo_detail'),
+    path('mapa/', views.MapaView.as_view(), name='mapa'),
+    path('recorridos/<int:pk>/comprar/', views.CompraCreateView.as_view(), name='compra_create'),
+    path('boletos/buscar/', views.BoletoBuscarView.as_view(), name='boleto_buscar'),
+    path('boletos/<str:codigo>/', views.BoletoDetailView.as_view(), name='boleto_detail'),
+    path('boletos/<str:codigo>/pdf/', views.BoletoMapaPdfView.as_view(), name='boleto_pdf'),
+    path('boletos/<str:codigo>/ubicacion/', views.BoletoUbicacionView.as_view(), name='boleto_ubicacion'),
 
     # Panel administrativo
     path('admin-panel/login/', views.PanelLoginView.as_view(), name='admin_login'),

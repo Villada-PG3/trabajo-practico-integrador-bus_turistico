@@ -36,6 +36,13 @@
                 </li>
 
                 <li class="nav-item">
+                    <a class="nav-link {% if url_actual == 'mapa' %}active{% endif %}"
+                       href="{% url 'mapa' %}">
+                        Mapa
+                    </a>
+                </li>
+
+                <li class="nav-item">
                     <a class="nav-link {% if url_actual == 'paradas_list' or url_actual == 'parada_detail' %}active{% endif %}"
                        href="{% url 'paradas_list' %}">
                         Paradas

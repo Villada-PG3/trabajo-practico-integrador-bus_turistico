@@ -80,6 +80,11 @@
                         durante tu recorrido.
                     </p>
 
+                    <a href="{% url 'compra_create' recorrido.pk %}"
+                       class="btn bt-admin-primary mb-3">
+                        Comprar boleto →
+                    </a>
+                    <br>
                     <a href="{% url 'recorridos_list' %}"
                        class="bt-text-back">
                         ← Volver a recorridos

@@ -3,11 +3,15 @@ import re
 from django import forms
 from django.contrib.auth import get_user_model
 from django.db.models import Q
+from django.utils import timezone
 
 from .models import (
     Atractivo,
     Autobus,
     Chofer,
+    Compra,
+    ImagenAtractivo,
+    ImagenParada,
     Parada,
     ParadaAtractivo,
     Recorrido,
@@ -16,6 +20,68 @@ from .models import (
     Viaje,
 )
 from .roles import CHOFER
+
+# ---------------------------------------------------------------
+# Carga de varias imágenes en un mismo campo
+# (patrón de la documentación de Django para subir múltiples archivos)
+# ---------------------------------------------------------------
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleImageField(forms.ImageField):
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("widget", MultipleFileInput(attrs={"class": "form-control", "accept": "image/*"}))
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        if isinstance(data, (list, tuple)):
+            return [super(MultipleImageField, self).clean(d, initial) for d in data]
+        return [super().clean(data, initial)] if data else []
+
+
+class GaleriaFormMixin:
+    """
+    Agrega a un ModelForm el campo `imagenes` (varias fotos a la vez) y
+    `eliminar_imagenes` (casillas para quitar fotos ya cargadas).
+    Cada form indica el modelo de imagen y el nombre de su FK.
+    """
+    modelo_imagen = None
+    campo_relacion = None
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["imagenes"] = MultipleImageField(
+            required=False,
+            label="Galería de imágenes",
+            help_text="Podés seleccionar varias fotos a la vez (Ctrl o Shift al elegir).",
+        )
+        if self.instance.pk:
+            existentes = self.instance.imagenes.all()
+            if existentes:
+                self.fields["eliminar_imagenes"] = forms.ModelMultipleChoiceField(
+                    queryset=existentes,
+                    required=False,
+                    label="Quitar imágenes de la galería",
+                    widget=forms.CheckboxSelectMultiple,
+                )
+                self.fields["eliminar_imagenes"].label_from_instance = (
+                    lambda img: img.imagen.name.rsplit("/", 1)[-1]
+                )
+
+    def save(self, commit=True):
+        objeto = super().save(commit=commit)
+        if commit:
+            self.guardar_galeria(objeto)
+        return objeto
+
+    def guardar_galeria(self, objeto):
+        for imagen in self.cleaned_data.get("eliminar_imagenes") or []:
+            imagen.imagen.delete(save=False)
+            imagen.delete()
+        for archivo in self.cleaned_data.get("imagenes") or []:
+            self.modelo_imagen.objects.create(**{self.campo_relacion: objeto, "imagen": archivo})
+
 
 # Antes: los formularios estaban repartidos en siete módulos pequeños, lo que
 # dispersaba sus imports. Ahora se agrupan aquí y se conservan sus validaciones.
@@ -40,7 +106,10 @@ class AutobusForm(forms.ModelForm):
         }
 
 
-class AtractivoForm(forms.ModelForm):
+class AtractivoForm(GaleriaFormMixin, forms.ModelForm):
+    modelo_imagen = ImagenAtractivo
+    campo_relacion = "atractivo"
+
     class Meta:
         model = Atractivo
         fields = [
@@ -52,7 +121,7 @@ class AtractivoForm(forms.ModelForm):
         labels = {
             "nombre": "Nombre del atractivo",
             "descripcion": "Descripción",
-            "imagen": "Imagen del atractivo",
+            "imagen": "Imagen principal del atractivo",
             "calificacion": "Calificación",
         }
         widgets = {
@@ -146,7 +215,10 @@ class ChoferForm(forms.ModelForm):
         )
 
 
-class ParadaForm(forms.ModelForm):
+class ParadaForm(GaleriaFormMixin, forms.ModelForm):
+    modelo_imagen = ImagenParada
+    campo_relacion = "parada"
+
     class Meta:
         model = Parada
         fields = [
@@ -159,7 +231,7 @@ class ParadaForm(forms.ModelForm):
             "nombre": "Nombre de la parada",
             "direccion": "Dirección",
             "descripcion": "Descripción",
-            "imagen": "Imagen de la parada",
+            "imagen": "Imagen principal de la parada",
         }
         widgets = {
             "nombre": forms.TextInput(attrs={"class": "form-control"}),
@@ -420,3 +492,60 @@ class ViajeForm(forms.ModelForm):
         self.fields["fecha_hora_inicio_programada"].input_formats = [
             "%Y-%m-%dT%H:%M"
         ]
+
+
+# ---------------------------------------------------------------
+# Sitio público: mapa y compra de boletos
+# ---------------------------------------------------------------
+class MapaFiltroForm(forms.Form):
+    recorridos = forms.ModelMultipleChoiceField(
+        queryset=Recorrido.objects.all(),
+        required=False,
+        label="Recorridos a mostrar",
+        widget=forms.CheckboxSelectMultiple,
+        help_text="Si no elegís ninguno, se muestran todos.",
+    )
+    atractivos = forms.ModelMultipleChoiceField(
+        queryset=Atractivo.objects.order_by("-calificacion", "nombre"),
+        required=False,
+        label="¿Qué atractivos te gustaría ver?",
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+
+class CompraForm(forms.ModelForm):
+    class Meta:
+        model = Compra
+        fields = [
+            "viaje",
+            "nombre_cliente",
+            "email",
+            "cantidad_pasajeros",
+        ]
+        labels = {
+            "viaje": "Salida",
+            "nombre_cliente": "Nombre y apellido",
+            "email": "Correo electrónico",
+            "cantidad_pasajeros": "Cantidad de pasajeros",
+        }
+        widgets = {
+            "viaje": forms.Select(attrs={"class": "form-select"}),
+            "nombre_cliente": forms.TextInput(attrs={"class": "form-control"}),
+            "email": forms.EmailInput(attrs={"class": "form-control"}),
+            "cantidad_pasajeros": forms.NumberInput(
+                attrs={"class": "form-control", "min": "1", "max": "10"}
+            ),
+        }
+
+    def __init__(self, *args, recorrido=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        viajes = Viaje.objects.filter(
+            estado__in=["PROGRAMADO", "EN_CURSO"]
+        ).select_related("bus").order_by("fecha_hora_inicio_programada")
+        if recorrido is not None:
+            viajes = viajes.filter(recorrido=recorrido)
+        self.fields["viaje"].queryset = viajes
+        self.fields["viaje"].label_from_instance = lambda v: (
+            f"{timezone.localtime(v.fecha_hora_inicio_programada):%d/%m/%Y %H:%M} hs"
+            f" · Unidad {v.bus.numero_unidad} · {v.get_estado_display()}"
+        )

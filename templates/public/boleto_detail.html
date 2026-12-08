@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% load static %}
+
+{% block title %}Boleto {{ compra.codigo }} | Bus Turístico{% endblock %}
+
+{% block content %}
+
+<section class="bt-catalog-hero bt-detail-hero"
+         style="background: linear-gradient(135deg, rgba(0, 0, 0, .08), rgba(0, 0, 0, .28)), {{ recorrido.color_hex|default:'#167d8d' }};">
+    <div class="container">
+        <nav aria-label="breadcrumb" class="bt-catalog-breadcrumb">
+            <a href="{% url 'home' %}">Inicio</a>
+            <span>/</span>
+            <a href="{% url 'mapa' %}">Mapa</a>
+            <span>/</span>
+            <span>Boleto {{ compra.codigo }}</span>
+        </nav>
+
+        <span class="bt-eyebrow bt-eyebrow-light">TU BOLETO</span>
+        <h1 class="bt-catalog-title mb-0">{{ recorrido.nombre }}</h1>
+        <p class="bt-catalog-description mt-4">
+            Guardá el código <strong>{{ compra.codigo }}</strong> para volver a consultar tu boleto.
+        </p>
+    </div>
+</section>
+
+<section class="bt-catalog-section">
+    <div class="container">
+
+        {% include "public/_boleto_datos.html" %}
+
+        <div class="bt-bus-estado mt-4" id="bus-estado"
+             data-url="{% url 'boleto_ubicacion' compra.codigo %}">
+            <span class="bt-mapa-bus-icono">B</span>
+            <div>
+                <strong>¿Dónde está mi bus?</strong>
+                <p class="mb-0" id="bus-estado-texto">
+                    {% if bus %}
+                        {{ bus.texto }}
+                        {% if bus.parada_actual is not None and mapa.puntos %}
+                            Cerca de la parada {{ bus.parada_actual|add:1 }}.
+                        {% endif %}
+                    {% elif compra.viaje.estado == "FINALIZADO" %}
+                        El viaje ya finalizó.
+                    {% else %}
+                        El viaje fue cancelado.
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+
+        <div class="mt-4">
+            {% include "public/_mapa_recorrido.html" %}
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mt-4">
+            <a href="{% url 'boleto_pdf' compra.codigo %}" target="_blank" class="btn bt-admin-primary">
+                Descargar mapa en PDF
+            </a>
+            <a href="{% url 'mapa' %}" class="btn bt-operation-secondary">Volver al mapa</a>
+        </div>
+    </div>
+</section>
+
+{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/mapa.css' %}">
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/mapa_recorrido.js' %}"></script>
+<script src="{% static 'js/ubicacion_bus.js' %}"></script>
+{% endblock %}

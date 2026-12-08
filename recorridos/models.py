@@ -1,3 +1,5 @@
+import secrets
+
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
@@ -383,3 +385,78 @@ class Reparacion(ModeloBase):
     class Meta:
         verbose_name = "Reparación"
         verbose_name_plural = "Reparaciones"
+
+
+# ---------------------------------------------------------------
+# Galerías de imágenes: una parada o un atractivo puede tener varias fotos.
+# La foto principal sigue siendo el campo `imagen` de cada modelo.
+# ---------------------------------------------------------------
+class ImagenParada(ModeloBase):
+    id_imagen_parada = models.AutoField(primary_key=True)
+    parada = models.ForeignKey(
+        Parada, on_delete=models.CASCADE, db_column="id_parada", related_name="imagenes",
+    )
+    imagen = models.ImageField(upload_to="paradas/galeria/")
+
+    def __str__(self):
+        return f"Imagen de {self.parada}"
+
+    class Meta:
+        verbose_name = "Imagen de parada"
+        verbose_name_plural = "Imágenes de paradas"
+        ordering = ["creado_en"]
+
+
+class ImagenAtractivo(ModeloBase):
+    id_imagen_atractivo = models.AutoField(primary_key=True)
+    atractivo = models.ForeignKey(
+        Atractivo, on_delete=models.CASCADE, db_column="id_atractivo", related_name="imagenes",
+    )
+    imagen = models.ImageField(upload_to="atractivos/galeria/")
+
+    def __str__(self):
+        return f"Imagen de {self.atractivo}"
+
+    class Meta:
+        verbose_name = "Imagen de atractivo"
+        verbose_name_plural = "Imágenes de atractivos"
+        ordering = ["creado_en"]
+
+
+# ---------------------------------------------------------------
+# Compra de boletos por parte de los clientes
+# ---------------------------------------------------------------
+def _generar_codigo_boleto():
+    return secrets.token_hex(5).upper()
+
+
+class Compra(ModeloBase):
+    id_compra = models.AutoField(primary_key=True)
+    codigo = models.CharField(
+        max_length=12, unique=True, editable=False, default=_generar_codigo_boleto,
+        help_text="Código del boleto con el que el cliente consulta su compra.",
+    )
+    nombre_cliente = models.CharField(max_length=150)
+    email = models.EmailField()
+    cantidad_pasajeros = models.PositiveSmallIntegerField(
+        default=1, validators=[MinValueValidator(1), MaxValueValidator(10)],
+    )
+    viaje = models.ForeignKey(
+        Viaje, on_delete=models.PROTECT, db_column="id_viaje", related_name="compras",
+    )
+
+    @property
+    def recorrido(self):
+        return self.viaje.recorrido
+
+    def clean(self):
+        if self._state.adding and self.viaje_id and self.viaje.estado not in ("PROGRAMADO", "EN_CURSO"):
+            raise ValidationError({"viaje": "Solo se pueden comprar boletos de viajes programados o en curso."})
+
+    def __str__(self):
+        return f"Boleto {self.codigo} - {self.nombre_cliente}"
+
+    class Meta:
+        verbose_name = "Compra"
+        verbose_name_plural = "Compras"
+        ordering = ["-creado_en"]

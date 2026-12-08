@@ -250,3 +250,142 @@
         margin-left: 0;
     }
 }
+/* =====================================================
+   Mapa general, recomendación, buses y boleto
+   ===================================================== */
+
+.bt-mapa-filtros {
+    background: var(--bt-white);
+    border: 1px solid var(--bt-line);
+    border-radius: 22px;
+    padding: 1.5rem;
+}
+
+.bt-mapa-filtros-titulo {
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--bt-navy);
+    margin-bottom: .75rem;
+}
+
+.bt-mapa-opciones {
+    display: flex;
+    flex-direction: column;
+    gap: .4rem;
+    max-height: 260px;
+    overflow-y: auto;
+}
+
+.bt-mapa-opcion {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    cursor: pointer;
+}
+
+.bt-mapa-card.es-recomendado {
+    border: 3px solid var(--route-color);
+}
+
+.bt-mapa-contador {
+    font-size: .85rem;
+    font-weight: 700;
+    color: var(--bt-navy);
+    background: rgba(16, 43, 63, .06);
+    border-radius: 999px;
+    padding: .35rem .8rem;
+}
+
+.bt-mapa-parada.es-destacada circle,
+.bt-mapa-punto.es-destacada {
+    fill: #f2a516;
+    background: #f2a516;
+}
+
+.bt-recomendacion {
+    background: var(--bt-white);
+    border: 1px solid var(--bt-line);
+    border-left: 6px solid #f2a516;
+    border-radius: 22px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.bt-recomendacion-paradas {
+    padding-left: 1.1rem;
+    margin-bottom: .75rem;
+}
+
+/* Marcador del bus */
+.bt-mapa-bus circle {
+    fill: var(--bt-navy);
+    stroke: #fff;
+    stroke-width: 4;
+}
+
+.bt-mapa-bus-letra {
+    fill: #fff;
+    font: 800 18px "Manrope", sans-serif;
+}
+
+.bt-mapa-bus-etiqueta {
+    fill: var(--bt-navy);
+    font: 800 14px "Manrope", sans-serif;
+}
+
+.bt-mapa-bus-icono {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--bt-navy);
+    color: #fff;
+    font: 800 12px "Manrope", sans-serif;
+    font-style: normal;
+}
+
+.bt-bus-estado {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    background: var(--bt-white);
+    border: 1px solid var(--bt-line);
+    border-radius: 18px;
+    padding: 1rem 1.25rem;
+}
+
+.bt-bus-estado .bt-mapa-bus-icono {
+    width: 40px;
+    height: 40px;
+    font-size: 18px;
+    flex-shrink: 0;
+}
+
+/* Versión para PDF del boleto */
+.bt-boleto-pdf-paradas {
+    columns: 2;
+    font-size: .9rem;
+}
+
+@media print {
+    .bt-boleto-pdf .bt-mapa-svg {
+        min-width: 0;
+    }
+
+    .bt-boleto-pdf .bt-mapa-leyenda .bt-mapa-ayuda,
+    .bt-boleto-pdf .bt-mapa-detalle {
+        display: none !important;
+    }
+
+    .bt-boleto-pdf .bt-mapa-card {
+        box-shadow: none;
+        padding: 1rem;
+    }
+
+    .bt-boleto-pdf * {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+}
