@@ -1,5 +1,5 @@
 {% load l10n %}
-{# Parcial: mapa interactivo del recorrido. Recibe `recorrido`, `mapa` y opcionalmente `bus`. #}
+{# Parcial: mapa interactivo del recorrido. Recibe `recorrido`, `mapa` y opcionalmente `buses` y `paradas_con_bus`. #}
 <div class="bt-mapa-card"
      style="--route-color: {{ recorrido.color_hex|default:'#167d8d' }};">
 
@@ -21,7 +21,7 @@
                 <path class="bt-mapa-linea" d="{{ mapa.trazado }}"/>
 
                 {% for p in mapa.puntos %}
-                <g class="bt-mapa-parada{% if p.conexion %} es-conexion{% endif %}"
+                <g class="bt-mapa-parada{% if p.conexion %} es-conexion{% endif %}{% if p.indice in paradas_con_bus %} con-bus{% endif %}"
                    data-indice="{{ p.indice }}"
                    tabindex="0"
                    role="button"
@@ -42,8 +42,8 @@
                 </g>
                 {% endfor %}
 
-                {# En el boleto del cliente se dibuja también su bus #}
-                {% if bus %}{% include "public/_bus_svg.html" %}{% endif %}
+                {# Buses en circulación (en el boleto, solo el bus del cliente) #}
+                {% for bus in buses %}{% include "public/_bus_svg.html" %}{% endfor %}
             </svg>
         </div>
         {% endlocalize %}

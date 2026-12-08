@@ -57,7 +57,10 @@ _permitir(ROLES, "viaje_list", "viaje_ticket")
 # Programar viajes (define la dupla bus-chofer y el horario)
 _permitir({ADMINISTRADOR, ENCARGADO}, "viaje_create")
 # Iniciar y finalizar viajes
-_permitir({ADMINISTRADOR, CHOFER}, "viaje_iniciar", "viaje_finalizar")
+_permitir(
+    {ADMINISTRADOR, CHOFER},
+    "viaje_iniciar", "viaje_avanzar_parada", "viaje_finalizar",
+)
 
 # Reporte diario
 _permitir({ADMINISTRADOR, GERENTE}, "reporte_diario")

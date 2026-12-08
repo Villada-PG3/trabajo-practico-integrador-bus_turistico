@@ -34,13 +34,10 @@
              data-url="{% url 'boleto_ubicacion' compra.codigo %}">
             <span class="bt-mapa-bus-icono">B</span>
             <div>
-                <strong>¿Dónde está mi bus?</strong>
+                <strong>¿Dónde está mi bus? <small class="text-muted fw-normal">(en vivo)</small></strong>
                 <p class="mb-0" id="bus-estado-texto">
                     {% if bus %}
                         {{ bus.texto }}
-                        {% if bus.parada_actual is not None and mapa.puntos %}
-                            Cerca de la parada {{ bus.parada_actual|add:1 }}.
-                        {% endif %}
                     {% elif compra.viaje.estado == "FINALIZADO" %}
                         El viaje ya finalizó.
                     {% else %}

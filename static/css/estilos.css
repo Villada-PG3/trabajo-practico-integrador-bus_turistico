@@ -3990,3 +3990,34 @@ a {
     object-fit: cover;
     border-radius: 14px;
 }
+
+/* =====================================================
+   Parada del itinerario donde está el bus
+   ===================================================== */
+
+.bt-itinerary-item.con-bus .bt-itinerary-card {
+    border-color: var(--bt-navy);
+    box-shadow: 0 0 0 2px var(--bt-navy);
+}
+
+.bt-bus-aqui {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    font-weight: 800;
+    font-size: .85rem;
+    color: var(--bt-navy);
+    margin-bottom: .5rem;
+}
+
+.bt-bus-aqui .bt-mapa-bus-icono {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--bt-navy);
+    color: #fff;
+    font: 800 12px "Manrope", sans-serif;
+}

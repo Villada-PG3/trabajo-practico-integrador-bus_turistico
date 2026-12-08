@@ -1,5 +1,5 @@
 {# Parcial: marcador de un bus dentro del SVG del mapa. Recibe `bus` (ver mapa.posicion_bus). #}
-<g class="bt-mapa-bus" id="bus-{{ bus.id_viaje }}" transform="translate({{ bus.x }} {{ bus.y }})">
+<g class="bt-mapa-bus" id="bus-{{ bus.id_viaje }}" data-parada="{{ bus.parada_actual }}" transform="translate({{ bus.x }} {{ bus.y }})">
     <title>Unidad {{ bus.unidad }} · {{ bus.texto }}</title>
     <circle r="22"/>
     <text class="bt-mapa-bus-letra" text-anchor="middle" dominant-baseline="central">B</text>

@@ -149,8 +149,10 @@
                 <div class="bt-mapa-leyenda mb-3">
                     <span><i class="bt-mapa-punto"></i> Parada</span>
                     <span><i class="bt-mapa-punto es-destacada"></i> Tiene un atractivo elegido</span>
-                    <span><i class="bt-mapa-bus-icono">B</i> Bus en circulación</span>
+                    <span><i class="bt-mapa-bus-icono">B</i> Bus en circulación (se actualiza en vivo)</span>
                 </div>
+
+                <div id="mapa-en-vivo" data-url="{% url 'mapa_buses' %}"></div>
 
                 {% localize off %}
                 {% for item in mapa.mapas %}
@@ -200,6 +202,13 @@
                             </div>
                         {% endif %}
 
+                        {% for bus in item.buses %}
+                            <p class="bt-mapa-bus-texto mb-1">
+                                <span class="bt-mapa-bus-icono">B</span>
+                                <strong>Unidad {{ bus.unidad }}:</strong> {{ bus.texto }}
+                            </p>
+                        {% endfor %}
+
                         <div class="d-flex flex-wrap gap-3 mt-2">
                             <a href="{% url 'recorrido_detail' item.recorrido.pk %}" class="bt-catalog-link">
                                 Ver recorrido <span aria-hidden="true">↗</span>
@@ -225,4 +234,8 @@
 
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'css/mapa.css' %}">
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/ubicacion_bus.js' %}"></script>
 {% endblock %}

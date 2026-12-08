@@ -41,7 +41,8 @@ from .models import (
 )
 from .roles import puede, roles_de, viajes_visibles
 from .mapa import (
-    construir_mapa, construir_mapa_general, posicion_bus, recomendar_recorridos,
+    buses_del_recorrido, construir_mapa, construir_mapa_general, posicion_bus,
+    recomendar_recorridos,
 )
 from django.utils import timezone
 
@@ -169,6 +170,12 @@ class RecorridoDetailView(DetailView):
         # DetailView ya agrega "recorrido"; "mapa" son coordenadas y etiquetas
         # derivadas de ese objeto para la plantilla public/_mapa_recorrido.html.
         contexto["mapa"] = construir_mapa(self.object)
+        # Buses en circulación del recorrido y la parada en la que está cada uno
+        buses = buses_del_recorrido(
+            self.object, list(self.object.paradas_asociadas.all())
+        )
+        contexto["buses"] = buses
+        contexto["paradas_con_bus"] = {b["parada_actual"] for b in buses}
         return contexto
 
 
@@ -299,6 +306,28 @@ class BoletoBuscarView(View):
         return redirect("mapa")
 
 
+class MapaBusesView(View):
+    """
+    Posicion actual de los buses en curso, en JSON (para el mapa en vivo).
+    Con ?recorrido=<id> devuelve solo los de ese recorrido.
+    """
+
+    def get(self, request):
+        recorridos = Recorrido.objects.prefetch_related(
+            Prefetch(
+                "paradas_asociadas",
+                queryset=RecorridoParada.objects.select_related("parada").order_by("orden"),
+            )
+        )
+        id_recorrido = request.GET.get("recorrido", "")
+        if id_recorrido.isdigit():
+            recorridos = recorridos.filter(pk=id_recorrido)
+        buses = []
+        for recorrido in recorridos:
+            buses += buses_del_recorrido(recorrido, list(recorrido.paradas_asociadas.all()))
+        return JsonResponse({"buses": buses})
+
+
 class BoletoMixin:
     model = Compra
     slug_field = "codigo"
@@ -320,10 +349,15 @@ class BoletoMixin:
             )
         ).get(pk=self.object.viaje.recorrido_id)
         mapa = construir_mapa(recorrido)
+        bus = posicion_bus(
+            self.object.viaje, list(recorrido.paradas_asociadas.all())
+        )
         contexto.update(
             recorrido=recorrido,
             mapa=mapa,
-            bus=posicion_bus(self.object.viaje, len(mapa["puntos"])),
+            bus=bus,
+            buses=[bus] if bus else [],
+            paradas_con_bus={bus["parada_actual"]} if bus else set(),
         )
         return contexto
 
@@ -342,7 +376,7 @@ class BoletoMapaPdfView(BoletoMixin, DetailView):
 
 
 class BoletoUbicacionView(BoletoMixin, DetailView):
-    """Devuelve en JSON la posicion actual del bus (se consulta cada 20 s)."""
+    """Devuelve en JSON la posicion actual del bus (se consulta cada 10 s)."""
 
     def render_to_response(self, context, **response_kwargs):
         return JsonResponse({"bus": context["bus"]})
@@ -475,6 +509,27 @@ class ViajeIniciarView(RolRequeridoMixin, View):
             messages.success(
                 request,
                 "El viaje se inició correctamente."
+            )
+        except ValidationError as error:
+            messages.error(
+                request,
+                "; ".join(error.messages)
+            )
+
+        return redirect("viaje_list")
+
+
+class ViajeAvanzarParadaView(RolRequeridoMixin, View):
+    """El chofer marca que el bus llegó a la siguiente parada."""
+
+    def post(self, request, pk):
+        viaje = get_object_or_404(viajes_visibles(request.user), pk=pk)
+
+        try:
+            viaje.avanzar_parada()
+            messages.success(
+                request,
+                f"Viaje {viaje.pk}: el bus llegó a la parada {viaje.parada_actual + 1}."
             )
         except ValidationError as error:
             messages.error(

@@ -42,6 +42,19 @@
 <section class="bt-catalog-section">
     <div class="container">
 
+        <div class="bt-bus-estado mb-4" id="mapa-en-vivo"
+             data-url="{% url 'mapa_buses' %}?recorrido={{ recorrido.pk }}">
+            <span class="bt-mapa-bus-icono">B</span>
+            <div>
+                <strong>¿Dónde está el bus? <small class="text-muted fw-normal">(en vivo)</small></strong>
+                {% for bus in buses %}
+                    <p class="mb-0"><strong>Unidad {{ bus.unidad }}:</strong> {{ bus.texto }}</p>
+                {% empty %}
+                    <p class="mb-0">En este momento no hay buses circulando en este recorrido.</p>
+                {% endfor %}
+            </div>
+        </div>
+
         {% include "public/_mapa_recorrido.html" %}
 
         <div class="bt-route-info-panel mt-4">
@@ -97,7 +110,7 @@
                      style="--route-color: {{ recorrido.color_hex|default:'#167d8d' }};">
 
                     {% for parada_asociada in recorrido.paradas_asociadas.all %}
-                        <article class="bt-itinerary-item">
+                        <article class="bt-itinerary-item{% if forloop.counter0 in paradas_con_bus %} con-bus{% endif %}">
                             <span class="bt-itinerary-marker">
                                 {{ parada_asociada.orden }}
                             </span>
@@ -108,6 +121,13 @@
                                 </span>
 
                                 <h3>{{ parada_asociada.parada.nombre }}</h3>
+
+                                {% if forloop.counter0 in paradas_con_bus %}
+                                    <span class="bt-bus-aqui">
+                                        <span class="bt-mapa-bus-icono">B</span>
+                                        El bus está en esta parada
+                                    </span>
+                                {% endif %}
 
                                 <p class="bt-itinerary-address">
                                     {{ parada_asociada.parada.direccion }}
@@ -145,4 +165,5 @@
 
 {% block extra_js %}
 <script src="{% static 'js/mapa_recorrido.js' %}"></script>
+<script src="{% static 'js/ubicacion_bus.js' %}"></script>
 {% endblock %}

@@ -491,12 +491,22 @@ class MapaClienteTests(TestCase):
         self.assertRedirects(respuesta, reverse("boleto_detail", args=[compra.codigo]))
 
         self.viaje.iniciar()
-        Viaje.objects.filter(pk=self.viaje.pk).update(
-            fecha_hora_inicio_real=timezone.now() - timedelta(minutes=30)
-        )
         datos = self.client.get(reverse("boleto_ubicacion", args=[compra.codigo])).json()
-        self.assertEqual(datos["bus"]["avance"], 50)
+        self.assertEqual(datos["bus"]["parada_actual"], 0)
+        self.assertEqual(datos["bus"]["parada_nombre"], "Centro")
+
+        # El chofer informa que llegó a la siguiente parada
+        self.viaje.avanzar_parada()
+        datos = self.client.get(reverse("boleto_ubicacion", args=[compra.codigo])).json()
         self.assertEqual(datos["bus"]["parada_actual"], 1)
+        self.assertIn("Puerto", datos["bus"]["texto"])
+
+        # En la última parada ya no se puede avanzar
+        with self.assertRaises(ValidationError):
+            self.viaje.avanzar_parada()
+
+        buses = self.client.get(reverse("mapa_buses")).json()["buses"]
+        self.assertEqual([b["parada_nombre"] for b in buses], ["Puerto"])
 
         self.assertContains(self.client.get(reverse("boleto_pdf", args=[compra.codigo])), "window.print")
 
@@ -532,3 +542,51 @@ class MapaClienteTests(TestCase):
                 self.assertEqual(parada.imagenes.count(), 2)
         finally:
             shutil.rmtree(carpeta, ignore_errors=True)
+
+
+class AvanzarParadaVistaTests(TestCase):
+    """El chofer avanza de parada desde el panel."""
+
+    def setUp(self):
+        self.recorrido = Recorrido.objects.create(
+            color="Verde", hora_inicio="08:00", hora_fin="18:00", duracion_aproximada=60,
+        )
+        for orden, nombre in enumerate(["A", "B"], start=1):
+            parada = Parada.objects.create(nombre=nombre, direccion="X")
+            RecorridoParada.objects.create(recorrido=self.recorrido, parada=parada, orden=orden)
+
+        self.usuario = User.objects.create_user("chofer1", password="clave-segura-123")
+        self.usuario.groups.add(Group.objects.get_or_create(name="Chofer")[0])
+        chofer = Chofer.objects.create(nombre="C", apellido="D", usuario=self.usuario)
+        bus = Autobus.objects.create(patente="ZZ9", numero_unidad=3, fecha_compra=timezone.localdate())
+        self.viaje = Viaje.objects.create(
+            bus=bus, chofer=chofer, recorrido=self.recorrido,
+            fecha_hora_inicio_programada=timezone.now(),
+        )
+        self.viaje.iniciar()
+
+    def test_chofer_avanza_parada(self):
+        self.client.force_login(self.usuario)
+        respuesta = self.client.post(reverse("viaje_avanzar_parada", args=[self.viaje.pk]))
+        self.assertRedirects(respuesta, reverse("viaje_list"))
+        self.viaje.refresh_from_db()
+        self.assertEqual(self.viaje.parada_actual, 1)
+        self.assertIsNotNone(self.viaje.llegada_parada)
+
+    def test_anonimo_no_puede_avanzar(self):
+        self.client.post(reverse("viaje_avanzar_parada", args=[self.viaje.pk]))
+        self.viaje.refresh_from_db()
+        self.assertEqual(self.viaje.parada_actual, 0)
+
+    def test_detalle_del_recorrido_muestra_la_parada_del_bus(self):
+        self.client.force_login(self.usuario)
+        self.client.post(reverse("viaje_avanzar_parada", args=[self.viaje.pk]))
+        self.client.logout()
+
+        respuesta = self.client.get(reverse("recorrido_detail", args=[self.recorrido.pk]))
+        self.assertEqual(respuesta.context["paradas_con_bus"], {1})
+        self.assertContains(respuesta, "Está en la parada 2: B")
+        self.assertContains(respuesta, "El bus está en esta parada")
+
+        datos = self.client.get(reverse("mapa_buses") + f"?recorrido={self.recorrido.pk}").json()
+        self.assertEqual([b["parada_actual"] for b in datos["buses"]], [1])

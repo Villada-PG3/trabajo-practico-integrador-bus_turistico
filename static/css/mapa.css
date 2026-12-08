@@ -389,3 +389,9 @@
         print-color-adjust: exact;
     }
 }
+
+/* Parada donde está el bus en este momento */
+.bt-mapa-parada.con-bus circle {
+    stroke: var(--bt-navy);
+    stroke-width: 6;
+}

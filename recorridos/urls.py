@@ -13,6 +13,7 @@ urlpatterns = [
     path('atractivos/', views.AtractivoListView.as_view(), name='atractivos_list'),
     path('atractivos/<int:pk>/', views.AtractivoDetailView.as_view(), name='atractivo_detail'),
     path('mapa/', views.MapaView.as_view(), name='mapa'),
+    path('mapa/buses/', views.MapaBusesView.as_view(), name='mapa_buses'),
     path('recorridos/<int:pk>/comprar/', views.CompraCreateView.as_view(), name='compra_create'),
     path('boletos/buscar/', views.BoletoBuscarView.as_view(), name='boleto_buscar'),
     path('boletos/<str:codigo>/', views.BoletoDetailView.as_view(), name='boleto_detail'),
@@ -32,6 +33,7 @@ urlpatterns = [
     # Gestion de viajes
     path('admin-panel/viajes/', views.ViajeListView.as_view(), name='viaje_list'),
     path('admin-panel/viajes/<int:pk>/iniciar/', views.ViajeIniciarView.as_view(), name='viaje_iniciar'),
+    path('admin-panel/viajes/<int:pk>/avanzar-parada/', views.ViajeAvanzarParadaView.as_view(), name='viaje_avanzar_parada'),
     path('admin-panel/viajes/<int:pk>/finalizar/', views.ViajeFinalizarView.as_view(), name='viaje_finalizar'),
     path('admin-panel/viajes/<int:pk>/ticket/', views.ViajeTicketView.as_view(), name='viaje_ticket'),
     path('admin-panel/reportes/viajes/', views.ReporteDiarioView.as_view(), name='reporte_diario'),

@@ -250,6 +250,15 @@ class Viaje(ModeloBase):
     bus = models.ForeignKey(Autobus, on_delete=models.CASCADE, db_column="id_bus")
     chofer = models.ForeignKey(Chofer, on_delete=models.CASCADE, db_column="legajo_chofer")
     recorrido = models.ForeignKey(Recorrido, on_delete=models.CASCADE, db_column="id_recorrido")
+    # Posición informada por el chofer: índice (0 = primera parada) dentro
+    # de las paradas del recorrido ordenadas, y hora en que llegó a ella.
+    parada_actual = models.PositiveSmallIntegerField(
+        blank=True, null=True, verbose_name="Parada actual",
+        help_text="Número de orden (desde 0) de la parada donde está el bus.",
+    )
+    llegada_parada = models.DateTimeField(
+        blank=True, null=True, verbose_name="Llegada a la parada actual",
+    )
 
     @property
     def duracion_minutos(self):
@@ -297,6 +306,9 @@ class Viaje(ModeloBase):
 
         self.fecha_hora_inicio_real = timezone.now()
         self.estado = "EN_CURSO"
+        # El bus sale desde la primera parada del recorrido
+        self.parada_actual = 0
+        self.llegada_parada = self.fecha_hora_inicio_real
 
         # Antes update_fields omitía actualizado_en; ahora los cambios de estado
         # también quedan reflejados en la fecha de modificación.
@@ -304,11 +316,38 @@ class Viaje(ModeloBase):
             update_fields=[
                 "fecha_hora_inicio_real",
                 "estado",
+                "parada_actual",
+                "llegada_parada",
                 "actualizado_en",
             ]
         )
 
 
+
+    def avanzar_parada(self):
+        """El chofer informa que llegó a la siguiente parada del recorrido."""
+        if self.estado != "EN_CURSO":
+            raise ValidationError(
+                "Solo se puede avanzar de parada en un viaje en curso."
+            )
+
+        cantidad = self.recorrido.paradas_asociadas.count()
+        siguiente = (self.parada_actual or 0) + 1
+
+        if siguiente >= cantidad:
+            raise ValidationError(
+                "El bus ya está en la última parada. Finalizá el viaje."
+            )
+
+        self.parada_actual = siguiente
+        self.llegada_parada = timezone.now()
+        self.save(
+            update_fields=[
+                "parada_actual",
+                "llegada_parada",
+                "actualizado_en",
+            ]
+        )
 
     def finalizar(self):
         if self._state.adding:

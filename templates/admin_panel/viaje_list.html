@@ -109,6 +109,11 @@
                                             <span class="bt-status-dot"></span>
                                             En curso
                                         </span>
+                                        {% if viaje.parada_actual is not None %}
+                                            <div class="small text-muted mt-1">
+                                                En parada {{ viaje.parada_actual|add:1 }}
+                                            </div>
+                                        {% endif %}
 
                                     {% elif viaje.estado == "FINALIZADO" %}
                                         <span class="bt-status bt-status-success">
@@ -142,6 +147,15 @@
                                         </form>
 
                                     {% elif viaje.estado == "EN_CURSO" and permisos.operar_viajes %}
+                                        <form method="post"
+                                              action="{% url 'viaje_avanzar_parada' viaje.pk %}"
+                                              class="m-0 mb-2">
+                                            {% csrf_token %}
+                                            <button type="submit"
+                                                    class="btn bt-admin-action bt-admin-action-success">
+                                                Llegué a la siguiente parada
+                                            </button>
+                                        </form>
                                         <form method="post"
                                               action="{% url 'viaje_finalizar' viaje.pk %}"
                                               class="m-0">

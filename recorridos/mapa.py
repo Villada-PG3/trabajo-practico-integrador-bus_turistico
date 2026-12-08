@@ -160,29 +160,38 @@ def construir_mapa(recorrido):
 # ---------------------------------------------------------------
 # Posicion del bus
 # ---------------------------------------------------------------
-def posicion_bus(viaje, cantidad_paradas):
+def posicion_bus(viaje, paradas):
     """
-    Estima donde esta el bus de un viaje sobre el circuito.
+    Indica en que parada esta el bus de un viaje.
 
-    No hay GPS: se calcula con el tiempo transcurrido desde el inicio real
-    y la duracion aproximada del recorrido. Devuelve None si el viaje no
-    esta programado ni en curso.
+    `paradas` son los RecorridoParada del recorrido ordenados. La posicion
+    la informa el chofer desde el panel cada vez que llega a una parada
+    (Viaje.parada_actual). Devuelve None si el viaje no esta programado
+    ni en curso.
     """
-    if viaje.estado == "PROGRAMADO":
-        avance = 0.0
-        texto = (
-            "Esperando en la primera parada. Sale el "
-            f"{timezone.localtime(viaje.fecha_hora_inicio_programada):%d/%m a las %H:%M} hs."
-        )
-    elif viaje.estado == "EN_CURSO" and viaje.fecha_hora_inicio_real:
-        transcurrido = (timezone.now() - viaje.fecha_hora_inicio_real).total_seconds() / 60
-        avance = min(max(transcurrido / viaje.recorrido.duracion_aproximada, 0), 0.99)
-        texto = f"En viaje: completó el {round(avance * 100)}% del circuito."
-    else:
+    cantidad = len(paradas)
+    if not cantidad or viaje.estado not in ("PROGRAMADO", "EN_CURSO"):
         return None
 
-    x, y = punto_en_circuito(avance * LARGO_CIRCUITO)
-    parada_actual = int(avance * cantidad_paradas) if cantidad_paradas else None
+    indice = 0 if viaje.estado == "PROGRAMADO" else min(viaje.parada_actual or 0, cantidad - 1)
+    parada = paradas[indice].parada
+
+    if viaje.estado == "PROGRAMADO":
+        texto = (
+            f"Esperando en la parada 1 ({parada.nombre}). Sale el "
+            f"{timezone.localtime(viaje.fecha_hora_inicio_programada):%d/%m a las %H:%M} hs."
+        )
+    else:
+        texto = f"Está en la parada {indice + 1}: {parada.nombre}"
+        if viaje.llegada_parada:
+            texto += f" (llegó a las {timezone.localtime(viaje.llegada_parada):%H:%M} hs)"
+        texto += "."
+        if indice + 1 < cantidad:
+            texto += f" Próxima parada: {paradas[indice + 1].parada.nombre}."
+        else:
+            texto += " Es la última parada del recorrido."
+
+    x, y = punto_en_circuito(indice * LARGO_CIRCUITO / cantidad)
 
     return {
         "id_viaje": viaje.pk,
@@ -190,19 +199,19 @@ def posicion_bus(viaje, cantidad_paradas):
         "estado": viaje.get_estado_display(),
         "x": round(x, 1),
         "y": round(y, 1),
-        "avance": round(avance * 100),
-        "parada_actual": parada_actual,
+        "parada_actual": indice,
+        "parada_nombre": parada.nombre,
         "texto": texto,
     }
 
 
-def buses_del_recorrido(recorrido, cantidad_paradas):
+def buses_del_recorrido(recorrido, paradas):
     """Posiciones de los buses en curso del recorrido."""
     viajes = (
         Viaje.objects.filter(recorrido=recorrido, estado="EN_CURSO")
         .select_related("bus", "recorrido")
     )
-    return [p for p in (posicion_bus(v, cantidad_paradas) for v in viajes) if p]
+    return [p for p in (posicion_bus(v, paradas) for v in viajes) if p]
 
 
 # ---------------------------------------------------------------
@@ -274,7 +283,7 @@ def construir_mapa_general(recorridos, atractivos_elegidos=()):
         mapas.append({
             "recorrido": recorrido,
             "puntos": puntos,
-            "buses": buses_del_recorrido(recorrido, cantidad),
+            "buses": buses_del_recorrido(recorrido, asociadas),
         })
 
     return {"ancho": ANCHO, "alto": ALTO, "trazado": TRAZADO, "mapas": mapas}
