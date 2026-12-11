@@ -71,6 +71,42 @@
         <section class="bt-nearby-section">
             <div class="row align-items-end gy-3 mb-4">
                 <div class="col-lg-8">
+                    <span class="bt-eyebrow">CÓMO LLEGAR</span>
+                    <h2 class="bt-catalog-heading">Recorridos que pasan por esta parada</h2>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                {% for asociacion in parada.recorridos_asociados.all %}
+                    <div class="col-md-6 col-xl-4">
+                        <a href="{% url 'recorrido_detail' asociacion.recorrido.pk %}"
+                           class="bt-nearby-card h-100 text-decoration-none">
+                            <div>
+                                <span class="bt-card-small-label">PARADA {{ asociacion.orden }}</span>
+                                <h3>{{ asociacion.recorrido.nombre }}</h3>
+                                <p class="mb-0">{{ asociacion.recorrido.descripcion|default:"Conocé el itinerario completo de este recorrido."|truncatewords:18 }}</p>
+                            </div>
+                            <span class="bt-rating"
+                                  style="background-color: {{ asociacion.recorrido.color_hex|default:'#167d8d' }}; color: #fff;"
+                                  aria-label="Ver recorrido">
+                                ↗
+                            </span>
+                        </a>
+                    </div>
+                {% empty %}
+                    <div class="col-12">
+                        <div class="bt-empty-state">
+                            <h3>Sin recorridos asociados</h3>
+                            <p>Esta parada todavía no forma parte de un recorrido registrado.</p>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="bt-nearby-section">
+            <div class="row align-items-end gy-3 mb-4">
+                <div class="col-lg-8">
                     <span class="bt-eyebrow">
                         PARA SEGUIR EXPLORANDO
                     </span>

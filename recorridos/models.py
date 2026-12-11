@@ -477,6 +477,14 @@ class Compra(ModeloBase):
     )
     nombre_cliente = models.CharField(max_length=150)
     email = models.EmailField()
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="compras",
+        verbose_name="Cuenta del cliente",
+    )
     cantidad_pasajeros = models.PositiveSmallIntegerField(
         default=1, validators=[MinValueValidator(1), MaxValueValidator(10)],
     )

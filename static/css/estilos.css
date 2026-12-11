@@ -115,6 +115,29 @@ a {
     background: #edf6f5;
 }
 
+.bt-navbar .nav-link.bt-nav-account {
+    background: var(--bt-gold);
+    color: var(--bt-navy);
+    font-weight: 800;
+}
+
+.bt-navbar .nav-link.bt-nav-account:hover,
+.bt-navbar .nav-link.bt-nav-account.active {
+    background: #ffd078;
+    color: var(--bt-navy);
+}
+
+.bt-navbar .nav-link.bt-nav-account.is-authenticated {
+    background: #e5f4ed;
+    color: #17633d;
+}
+
+.bt-navbar .nav-link.bt-nav-account.is-authenticated:hover,
+.bt-navbar .nav-link.bt-nav-account.is-authenticated.active {
+    background: #ccebd9;
+    color: #124d30;
+}
+
 .bt-nav-access {
     margin-left: 14px;
 }

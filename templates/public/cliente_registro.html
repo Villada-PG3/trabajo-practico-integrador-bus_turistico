@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}Crear cuenta | Bus Turístico{% endblock %}
+
+{% block content %}
+<section class="bt-catalog-section">
+    <div class="container bt-operation-form-layout">
+        <nav class="bt-detail-breadcrumb" aria-label="breadcrumb">
+            <a href="{% url 'home' %}">Inicio</a>
+            <span>/</span>
+            <a href="{% url 'cliente_login' %}">Ingresar</a>
+            <span>/</span>
+            <span>Crear cuenta</span>
+        </nav>
+
+        <div class="bt-operation-form-heading">
+            <span class="bt-eyebrow">RESERVÁ Y CONSULTÁ</span>
+            <h1>Creá tu cuenta</h1>
+            <p>Con tu cuenta vas a poder consultar fácilmente los boletos que reserves.</p>
+        </div>
+
+        <div class="bt-operation-form-card">
+            <form method="post" class="bt-operation-form">
+                {% csrf_token %}
+                {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger" role="alert">
+                        {% for error in form.non_field_errors %}<p class="mb-0">{{ error }}</p>{% endfor %}
+                    </div>
+                {% endif %}
+
+                {% for field in form %}
+                    <div class="bt-operation-field">
+                        <label for="{{ field.id_for_label }}" class="bt-admin-label">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.help_text %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
+                        {% for error in field.errors %}<div class="text-danger small mt-2">{{ error }}</div>{% endfor %}
+                    </div>
+                {% endfor %}
+
+                <div class="bt-operation-form-footer">
+                    <a href="{% url 'cliente_login' %}{% if next %}?next={{ next|urlencode }}{% endif %}"
+                       class="btn bt-operation-secondary">Ya tengo cuenta</a>
+                    <button type="submit" class="btn bt-admin-primary">Crear cuenta →</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</section>
+{% endblock %}

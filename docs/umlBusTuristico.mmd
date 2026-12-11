@@ -97,6 +97,16 @@ classDiagram
         +finalizar()
     }
 
+    class COMPRA {
+        +int id_compra
+        +String codigo
+        +String nombre_cliente
+        +String email
+        +int cantidad_pasajeros
+        +int usuario_id
+        +int id_viaje
+    }
+
     class REPARACION {
         +int id_reparacion
         +int id_bus
@@ -115,6 +125,7 @@ classDiagram
     ModeloBase <|-- RECORRIDO_PARADA
     ModeloBase <|-- PARADA_ATRACTIVO
     ModeloBase <|-- VIAJE
+    ModeloBase <|-- COMPRA
     ModeloBase <|-- REPARACION
 
     %% RELACIONES ENTRE MODELOS
@@ -127,3 +138,5 @@ classDiagram
     CHOFER "1" --> "0..*" VIAJE : conduce
     AUTOBUS "1" --> "0..*" VIAJE : realiza
     AUTOBUS "1" --> "0..*" REPARACION : requiere
+    USER "0..1" --> "0..*" COMPRA : reserva
+    VIAJE "1" --> "0..*" COMPRA : recibe

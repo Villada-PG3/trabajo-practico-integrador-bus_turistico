@@ -100,6 +100,21 @@
                                 {{ parada.descripcion|default:"Conocé esta parada y los lugares que podés descubrir cerca."|truncatewords:21 }}
                             </p>
 
+                            {% if parada.recorridos_asociados.all %}
+                                <div class="mb-3">
+                                    <span class="bt-card-small-label">RECORRIDOS</span>
+                                    <div class="d-flex flex-wrap gap-2 mt-2">
+                                        {% for asociacion in parada.recorridos_asociados.all %}
+                                            <a href="{% url 'recorrido_detail' asociacion.recorrido.pk %}"
+                                               class="badge rounded-pill text-decoration-none"
+                                               style="background-color: {{ asociacion.recorrido.color_hex|default:'#167d8d' }}; color: #fff;">
+                                                {{ asociacion.recorrido.nombre }}
+                                            </a>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            {% endif %}
+
                             <a href="{% url 'parada_detail' parada.pk %}"
                                class="bt-catalog-link mt-auto">
                                 Explorar parada

@@ -2,6 +2,9 @@ import re
 
 from django import forms
 from django.contrib.auth import get_user_model
+from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.password_validation import MinimumLengthValidator, validate_password
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils import timezone
 
@@ -549,3 +552,64 @@ class CompraForm(forms.ModelForm):
             f"{timezone.localtime(v.fecha_hora_inicio_programada):%d/%m/%Y %H:%M} hs"
             f" · Unidad {v.bus.numero_unidad} · {v.get_estado_display()}"
         )
+
+
+class RegistroClienteForm(UserCreationForm):
+    email = forms.EmailField(
+        required=True,
+        label="Correo electrónico",
+        widget=forms.EmailInput(attrs={"class": "form-control", "autocomplete": "email"}),
+    )
+    first_name = forms.CharField(
+        required=True,
+        label="Nombre",
+        widget=forms.TextInput(attrs={"class": "form-control", "autocomplete": "given-name"}),
+    )
+    last_name = forms.CharField(
+        required=True,
+        label="Apellido",
+        widget=forms.TextInput(attrs={"class": "form-control", "autocomplete": "family-name"}),
+    )
+
+    class Meta:
+        model = get_user_model()
+        fields = ("username", "first_name", "last_name", "email")
+        labels = {"username": "Nombre de usuario"}
+        widgets = {
+            "username": forms.TextInput(
+                attrs={"class": "form-control", "autocomplete": "username"}
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["username"].help_text = ""
+        self.fields["password1"].label = "Contraseña"
+        self.fields["password1"].widget.attrs["class"] = "form-control"
+        self.fields["password1"].widget.attrs["autocomplete"] = "new-password"
+        self.fields["password1"].help_text = ""
+        self.fields["password2"].label = "Confirmar contraseña"
+        self.fields["password2"].widget.attrs["class"] = "form-control"
+        self.fields["password2"].widget.attrs["autocomplete"] = "new-password"
+        self.fields["password2"].help_text = ""
+
+    def clean_password2(self):
+        password2 = self.cleaned_data.get("password2")
+        if password2 and password2 == self.cleaned_data.get("password1"):
+            try:
+                validate_password(
+                    password2,
+                    self.instance,
+                    password_validators=[MinimumLengthValidator()],
+                )
+            except ValidationError as error:
+                self.add_error("password2", error)
+        return password2
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip()
+        if get_user_model().objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError(
+                "Ya existe una cuenta registrada con este correo electrónico."
+            )
+        return email

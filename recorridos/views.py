@@ -1,7 +1,8 @@
 import datetime
 from django.contrib import messages
+from django.contrib.auth import login
 from django.contrib.auth.forms import AuthenticationForm
-from django.contrib.auth.mixins import UserPassesTestMixin
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.auth.views import LoginView, LogoutView
 from django.core.exceptions import ValidationError
 from django.db.models import (
@@ -10,12 +11,14 @@ from django.db.models import (
 from django.http import JsonResponse
 from django.shortcuts import redirect, get_object_or_404
 from django.urls import reverse_lazy
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.views.generic import (
     CreateView,
     UpdateView,
     DeleteView,
     DetailView,
+    FormView,
     ListView,
     TemplateView,
 )
@@ -30,6 +33,7 @@ from .forms import (
     MapaFiltroForm,
     ParadaAtractivoForm,
     ParadaForm,
+    RegistroClienteForm,
     RecorridoForm,
     RecorridoParadaForm,
     ReparacionForm,
@@ -185,6 +189,15 @@ class ParadaListView(BusquedaMixin, ListView):
     context_object_name = "paradas"
     campos_busqueda = ("nombre", "direccion", "descripcion")
 
+    def get_queryset(self):
+        return super().get_queryset().prefetch_related(
+            Prefetch(
+                "recorridos_asociados",
+                queryset=RecorridoParada.objects.select_related("recorrido")
+                .order_by("recorrido__color", "orden"),
+            )
+        )
+
 
 class ParadaDetailView(DetailView):
     model = Parada
@@ -193,7 +206,13 @@ class ParadaDetailView(DetailView):
 
     def get_queryset(self):
         return super().get_queryset().prefetch_related(
-            "atractivos", "imagenes"
+            "atractivos",
+            "imagenes",
+            Prefetch(
+                "recorridos_asociados",
+                queryset=RecorridoParada.objects.select_related("recorrido")
+                .order_by("recorrido__color", "orden"),
+            ),
         )
 
 
@@ -263,11 +282,12 @@ class MapaView(TemplateView):
         return contexto
 
 
-class CompraCreateView(CreateView):
+class CompraCreateView(LoginRequiredMixin, CreateView):
     """El cliente compra un boleto para una salida del recorrido."""
     model = Compra
     form_class = CompraForm
     template_name = "public/compra_form.html"
+    login_url = reverse_lazy("cliente_login")
 
     def dispatch(self, request, *args, **kwargs):
         self.recorrido = get_object_or_404(Recorrido, pk=kwargs["pk"])
@@ -283,7 +303,17 @@ class CompraCreateView(CreateView):
         contexto["recorrido"] = self.recorrido
         return contexto
 
+    def get_initial(self):
+        initial = super().get_initial()
+        usuario = self.request.user
+        initial.update(
+            nombre_cliente=usuario.get_full_name() or usuario.get_username(),
+            email=usuario.email,
+        )
+        return initial
+
     def form_valid(self, form):
+        form.instance.usuario = self.request.user
         messages.success(
             self.request,
             "¡Compra realizada! Guardá el código de tu boleto para consultarlo después."
@@ -292,6 +322,56 @@ class CompraCreateView(CreateView):
 
     def get_success_url(self):
         return reverse_lazy("boleto_detail", args=[self.object.codigo])
+
+
+class ClienteLoginView(LoginView):
+    template_name = "public/cliente_login.html"
+    next_page = reverse_lazy("mis_boletos")
+    redirect_authenticated_user = True
+
+
+class RegistroClienteView(FormView):
+    template_name = "public/cliente_registro.html"
+    form_class = RegistroClienteForm
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated:
+            return redirect("mis_boletos")
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto["next"] = self.request.GET.get("next") or self.request.POST.get("next", "")
+        return contexto
+
+    def form_valid(self, form):
+        usuario = form.save()
+        login(self.request, usuario)
+        messages.success(self.request, "Tu cuenta fue creada. ¡Ya podés reservar!")
+        destino = self.request.POST.get("next") or self.request.GET.get("next", "")
+        if not url_has_allowed_host_and_scheme(
+            destino,
+            allowed_hosts={self.request.get_host()},
+            require_https=self.request.is_secure(),
+        ):
+            destino = reverse_lazy("mis_boletos")
+        return redirect(destino)
+
+
+class ClienteLogoutView(LogoutView):
+    next_page = reverse_lazy("home")
+
+
+class MisBoletosView(LoginRequiredMixin, ListView):
+    model = Compra
+    template_name = "public/mis_boletos.html"
+    context_object_name = "compras"
+    login_url = reverse_lazy("cliente_login")
+
+    def get_queryset(self):
+        return Compra.objects.filter(usuario=self.request.user).select_related(
+            "viaje__recorrido", "viaje__bus"
+        )
 
 
 class BoletoBuscarView(View):

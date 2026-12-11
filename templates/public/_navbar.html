@@ -63,6 +63,13 @@
                     </a>
                 </li>
 
+                <li class="nav-item">
+                    <a class="nav-link bt-nav-account {% if request.user.is_authenticated %}is-authenticated{% endif %}{% if url_actual == 'cliente_login' or url_actual == 'cliente_registro' or url_actual == 'mis_boletos' %} active{% endif %}"
+                       href="{% if request.user.is_authenticated %}{% url 'mis_boletos' %}{% else %}{% url 'cliente_login' %}{% endif %}">
+                        {% if request.user.is_authenticated %}Sesión iniciada{% else %}Iniciar sesión{% endif %}
+                    </a>
+                </li>
+
                 <li class="nav-item bt-nav-access">
                     <a class="btn bt-btn-access"
                        href="{% url 'admin_login' %}">

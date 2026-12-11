@@ -100,6 +100,18 @@ erDiagram
         datetime actualizado_en
     }
 
+    COMPRA {
+        int id_compra PK
+        str codigo UK
+        str nombre_cliente
+        str email
+        int cantidad_pasajeros
+        int usuario_id FK "nullable"
+        int id_viaje FK
+        datetime creado_en
+        datetime actualizado_en
+    }
+
     REPARACION {
         int id_reparacion PK
         int id_bus FK
@@ -122,3 +134,5 @@ erDiagram
     CHOFER ||--o{ VIAJE : "conduce"
     AUTOBUS ||--o{ VIAJE : "realiza"
     AUTOBUS ||--o{ REPARACION : "requiere"
+    AUTH_USER o|--o{ COMPRA : "reserva"
+    VIAJE ||--o{ COMPRA : "incluye"

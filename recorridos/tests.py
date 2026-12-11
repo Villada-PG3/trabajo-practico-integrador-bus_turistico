@@ -481,6 +481,8 @@ class MapaClienteTests(TestCase):
         self.assertEqual([m["recorrido"] for m in mapas], [self.azul])
 
     def test_comprar_boleto_y_ver_bus(self):
+        cliente = User.objects.create_user(username="cliente", password="clave-segura-123")
+        self.client.force_login(cliente)
         respuesta = self.client.post(reverse("compra_create", args=[self.rojo.pk]), {
             "viaje": self.viaje.pk,
             "nombre_cliente": "Cliente",
@@ -488,6 +490,7 @@ class MapaClienteTests(TestCase):
             "cantidad_pasajeros": 2,
         })
         compra = Compra.objects.get()
+        self.assertEqual(compra.usuario, cliente)
         self.assertRedirects(respuesta, reverse("boleto_detail", args=[compra.codigo]))
 
         self.viaje.iniciar()
@@ -511,11 +514,102 @@ class MapaClienteTests(TestCase):
         self.assertContains(self.client.get(reverse("boleto_pdf", args=[compra.codigo])), "window.print")
 
     def test_no_se_compran_viajes_de_otro_recorrido(self):
+        self.client.force_login(
+            User.objects.create_user(username="cliente", password="clave-segura-123")
+        )
         self.client.post(reverse("compra_create", args=[self.azul.pk]), {
             "viaje": self.viaje.pk, "nombre_cliente": "X",
             "email": "x@example.com", "cantidad_pasajeros": 1,
         })
         self.assertFalse(Compra.objects.exists())
+
+    def test_comprar_requiere_iniciar_sesion(self):
+        respuesta = self.client.get(reverse("compra_create", args=[self.rojo.pk]))
+
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertIn(reverse("cliente_login"), respuesta["Location"])
+        self.assertFalse(Compra.objects.exists())
+
+    def test_pantallas_publicas_de_acceso_renderizan(self):
+        ingreso = self.client.get(reverse("cliente_login"))
+        registro = self.client.get(reverse("cliente_registro"))
+
+        self.assertContains(ingreso, "Ingresá para ver tus boletos")
+        self.assertContains(ingreso, "Iniciar sesión")
+        self.assertContains(ingreso, "bt-nav-account")
+        self.assertContains(registro, "Creá tu cuenta")
+        self.assertNotContains(registro, "150 characters or fewer")
+        self.assertNotContains(registro, "too similar to your other personal information")
+
+        cliente = User.objects.create_user(username="cliente", password="clave-segura-123")
+        self.client.force_login(cliente)
+        sesion = self.client.get(reverse("mis_boletos"))
+        self.assertContains(sesion, "Sesión iniciada")
+        self.assertNotContains(sesion, "Salir")
+        self.assertContains(sesion, "Cerrar sesión")
+        respuesta = self.client.post(reverse("cliente_logout"))
+        self.assertRedirects(respuesta, reverse("home"))
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_mis_boletos_solo_muestra_las_compras_del_usuario(self):
+        cliente = User.objects.create_user(username="cliente", password="clave-segura-123")
+        otro_cliente = User.objects.create_user(username="otra", password="clave-segura-123")
+        propia = Compra.objects.create(
+            usuario=cliente, viaje=self.viaje, nombre_cliente="Cliente",
+            email="cliente@example.com",
+        )
+        ajena = Compra.objects.create(
+            usuario=otro_cliente, viaje=self.viaje, nombre_cliente="Otra",
+            email="otra@example.com",
+        )
+        self.client.force_login(cliente)
+
+        respuesta = self.client.get(reverse("mis_boletos"))
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, propia.codigo)
+        self.assertNotContains(respuesta, ajena.codigo)
+
+    def test_registro_inicia_sesion_y_redirige_a_mis_boletos(self):
+        respuesta = self.client.post(reverse("cliente_registro"), {
+            "username": "nueva",
+            "first_name": "Nueva",
+            "last_name": "Cliente",
+            "email": "nueva@example.com",
+            "password1": "un paseo largo",
+            "password2": "un paseo largo",
+        })
+
+        self.assertRedirects(respuesta, reverse("mis_boletos"))
+        self.assertIn("_auth_user_id", self.client.session)
+
+    def test_registro_no_redirige_a_un_host_externo(self):
+        respuesta = self.client.post(reverse("cliente_registro"), {
+            "username": "nueva",
+            "first_name": "Nueva",
+            "last_name": "Cliente",
+            "email": "nueva@example.com",
+            "password1": "T4co#ViajeReservado",
+            "password2": "T4co#ViajeReservado",
+            "next": "https://example.com/",
+        })
+
+        self.assertRedirects(respuesta, reverse("mis_boletos"))
+
+    def test_parada_publica_muestra_sus_recorridos(self):
+        centro = Parada.objects.get(nombre="Centro")
+
+        detalle = self.client.get(reverse("parada_detail", args=[centro.pk]))
+        listado = self.client.get(reverse("paradas_list"))
+
+        self.assertContains(detalle, "Recorrido Rojo", count=1)
+        self.assertContains(detalle, reverse("recorrido_detail", args=[self.rojo.pk]))
+        tarjetas = listado.content.decode().split('<article class="bt-place-card h-100">')[1:]
+        self.assertEqual(
+            sum("Recorrido Rojo" in tarjeta for tarjeta in tarjetas),
+            2,
+        )
+        self.assertTrue(all(tarjeta.count("Recorrido Rojo") <= 1 for tarjeta in tarjetas))
 
     def test_cargar_varias_imagenes(self):
         import base64, shutil, tempfile

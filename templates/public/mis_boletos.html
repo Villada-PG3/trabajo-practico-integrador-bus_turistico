@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}Mis boletos | Bus Turístico{% endblock %}
+
+{% block content %}
+<section class="bt-catalog-hero">
+    <div class="container">
+        <div class="row align-items-end justify-content-between gy-3">
+            <div class="col-md-8">
+                <span class="bt-eyebrow bt-eyebrow-light">TU CUENTA</span>
+                <h1 class="bt-catalog-title">Mis boletos</h1>
+                <p class="bt-catalog-description">Hola {{ request.user.first_name|default:request.user.username }}, acá podés consultar tus reservas.</p>
+            </div>
+            <div class="col-md-auto">
+                <form method="post" action="{% url 'cliente_logout' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-light">Cerrar sesión</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="bt-catalog-section">
+    <div class="container">
+        {% if compras %}
+            <div class="row g-4">
+                {% for compra in compras %}
+                    <div class="col-md-6 col-xl-4">
+                        <article class="bt-nearby-card h-100">
+                            <div>
+                                <span class="bt-card-small-label">BOLETO {{ compra.codigo }}</span>
+                                <h3>{{ compra.viaje.recorrido.nombre }}</h3>
+                                <p class="mb-2">{{ compra.viaje.fecha_hora_inicio_programada|date:"d/m/Y H:i" }} hs</p>
+                                <p class="mb-0">{{ compra.cantidad_pasajeros }} pasajero{{ compra.cantidad_pasajeros|pluralize }}</p>
+                            </div>
+                            <a class="btn bt-admin-primary mt-3"
+                               href="{% url 'boleto_detail' compra.codigo %}">
+                                Ver boleto →
+                            </a>
+                        </article>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="bt-empty-state">
+                <h2>Todavía no tenés boletos</h2>
+                <p>Cuando reserves un viaje, vas a poder consultarlo desde esta página.</p>
+                <a href="{% url 'recorridos_list' %}" class="btn bt-admin-primary">Explorar recorridos</a>
+            </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}
