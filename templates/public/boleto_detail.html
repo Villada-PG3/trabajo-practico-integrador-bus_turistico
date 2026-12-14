@@ -52,7 +52,8 @@
         </div>
 
         <div class="d-flex flex-wrap gap-2 mt-4">
-            <a href="{% url 'boleto_pdf' compra.codigo %}" target="_blank" class="btn bt-admin-primary">
+            <a href="{% url 'boleto_pdf' compra.codigo %}" target="_blank" rel="noopener noreferrer"
+               class="btn bt-admin-primary" data-cerrar-detalle-al-abrir-pdf>
                 Descargar mapa en PDF
             </a>
             <a href="{% url 'mapa' %}" class="btn bt-operation-secondary">Volver al mapa</a>

@@ -2858,6 +2858,68 @@ a {
     line-height: 1.6;
 }
 
+.bt-seat-help,
+.bt-seat-status {
+    color: var(--bt-muted);
+    font-size: .82rem;
+}
+
+.bt-seat-map {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 9px;
+}
+
+.bt-seat {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 8px;
+    border: 1px solid #d9e3e4;
+    border-radius: 9px;
+    background: #f9fbfb;
+    color: var(--bt-navy);
+    cursor: pointer;
+    font-size: .82rem;
+    font-weight: 700;
+}
+
+.bt-seat-checkbox {
+    accent-color: var(--bt-teal);
+}
+
+.bt-seat.is-selected {
+    border-color: var(--bt-teal);
+    background: #eaf3f2;
+}
+
+.bt-seat.is-occupied {
+    border-color: #e1e4e6;
+    background: #eceff1;
+    color: #78838b;
+    cursor: not-allowed;
+}
+
+.bt-seat.is-occupied .bt-seat-checkbox {
+    visibility: hidden;
+}
+
+.bt-seat-occupied-label {
+    display: none;
+    font-size: .68rem;
+    font-weight: 600;
+}
+
+.bt-seat.is-occupied .bt-seat-occupied-label {
+    display: inline;
+}
+
+.bt-seat-status {
+    margin: 10px 0 0;
+}
+
 .bt-required {
     color: #c44c4c;
     font-weight: 800;

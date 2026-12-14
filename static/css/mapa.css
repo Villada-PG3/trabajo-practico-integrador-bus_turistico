@@ -126,6 +126,9 @@
     padding: 1.5rem;
     border-radius: 18px;
     background: var(--bt-cream);
+    max-height: min(65vh, 480px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 .bt-mapa-vacio {

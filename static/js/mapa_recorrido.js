@@ -17,7 +17,14 @@
     var puntos = Array.prototype.slice.call(
         document.querySelectorAll('.bt-mapa-parada')
     );
+    var enlacePdf = document.querySelector('[data-cerrar-detalle-al-abrir-pdf]');
     var actual = -1;
+
+    if (enlacePdf) {
+        enlacePdf.addEventListener('click', function () {
+            panel.hidden = true;
+        });
+    }
 
     // Se arma todo con textContent (nunca con innerHTML),
     // asi los textos cargados en la base no pueden inyectar HTML.
@@ -47,6 +54,7 @@
             return;
         }
         actual = indice;
+        panel.hidden = false;
 
         puntos.forEach(function (punto) {
             punto.classList.toggle('activa', Number(punto.dataset.indice) === indice);

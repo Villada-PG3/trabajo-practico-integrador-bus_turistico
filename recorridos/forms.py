@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from .models import (
     Atractivo,
+    ASIENTOS_DISPONIBLES,
     Autobus,
     Chofer,
     Compra,
@@ -517,6 +518,13 @@ class MapaFiltroForm(forms.Form):
 
 
 class CompraForm(forms.ModelForm):
+    asientos = forms.MultipleChoiceField(
+        choices=[(asiento, asiento) for asiento in ASIENTOS_DISPONIBLES],
+        required=True,
+        label="Asientos",
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "bt-seat-checkbox"}),
+    )
+
     class Meta:
         model = Compra
         fields = [
@@ -524,6 +532,7 @@ class CompraForm(forms.ModelForm):
             "nombre_cliente",
             "email",
             "cantidad_pasajeros",
+            "asientos",
         ]
         labels = {
             "viaje": "Salida",
@@ -552,6 +561,38 @@ class CompraForm(forms.ModelForm):
             f"{timezone.localtime(v.fecha_hora_inicio_programada):%d/%m/%Y %H:%M} hs"
             f" · Unidad {v.bus.numero_unidad} · {v.get_estado_display()}"
         )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        viaje = cleaned_data.get("viaje")
+        asientos = cleaned_data.get("asientos", [])
+        cantidad = cleaned_data.get("cantidad_pasajeros")
+
+        if len(set(asientos)) != len(asientos):
+            self.add_error("asientos", "No se puede elegir un mismo asiento más de una vez.")
+
+        if cantidad is not None and len(asientos) != cantidad:
+            self.add_error(
+                "asientos",
+                f"Elegí exactamente {cantidad} asiento(s), uno por pasajero.",
+            )
+
+        if viaje:
+            ocupados = set(viaje.recorrido.asientos_reservados)
+            for asientos_compra in Compra.objects.filter(viaje=viaje).values_list(
+                "asientos", flat=True
+            ):
+                ocupados.update(asientos_compra)
+            elegidos_ocupados = sorted(set(asientos) & ocupados)
+            if elegidos_ocupados:
+                self.add_error(
+                    "asientos",
+                    "Estos asientos ya están ocupados: "
+                    + ", ".join(elegidos_ocupados)
+                    + ".",
+                )
+
+        return cleaned_data
 
 
 class RegistroClienteForm(UserCreationForm):

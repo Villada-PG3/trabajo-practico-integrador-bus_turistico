@@ -301,6 +301,19 @@ class CompraCreateView(LoginRequiredMixin, CreateView):
     def get_context_data(self, **kwargs):
         contexto = super().get_context_data(**kwargs)
         contexto["recorrido"] = self.recorrido
+        viajes = contexto["form"].fields["viaje"].queryset
+        ocupados_por_viaje = {
+            str(viaje.pk): set(viaje.recorrido.asientos_reservados)
+            for viaje in viajes.select_related("recorrido")
+        }
+        for viaje_id, asientos in Compra.objects.filter(
+            viaje__in=viajes
+        ).values_list("viaje_id", "asientos"):
+            ocupados_por_viaje[str(viaje_id)].update(asientos)
+        contexto["ocupados_por_viaje"] = {
+            viaje_id: sorted(asientos)
+            for viaje_id, asientos in ocupados_por_viaje.items()
+        }
         return contexto
 
     def get_initial(self):

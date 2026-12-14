@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% load static %}
+
 {% block title %}Comprar boleto · {{ recorrido.nombre }} | Bus Turístico{% endblock %}
 
 {% block content %}
@@ -43,7 +45,23 @@
                                     {{ field.label }}
                                     {% if field.field.required %}<span class="bt-required">*</span>{% endif %}
                                 </label>
-                                {{ field }}
+                                {% if field.name == "asientos" %}
+                                    <p class="bt-seat-help">
+                                        Elegí un asiento por pasajero. Los asientos ocupados no se pueden seleccionar.
+                                    </p>
+                                    <div class="bt-seat-map" id="bt-seat-map">
+                                        {% for checkbox in field %}
+                                            <label class="bt-seat" for="{{ checkbox.id_for_label }}">
+                                                {{ checkbox.tag }}
+                                                <span class="bt-seat-code">{{ checkbox.choice_label }}</span>
+                                                <span class="bt-seat-occupied-label">Ocupado</span>
+                                            </label>
+                                        {% endfor %}
+                                    </div>
+                                    <p class="bt-seat-status" id="bt-seat-status" aria-live="polite"></p>
+                                {% else %}
+                                    {{ field }}
+                                {% endif %}
                                 {% for error in field.errors %}
                                     <div class="text-danger small mt-2">{{ error }}</div>
                                 {% endfor %}
@@ -73,4 +91,9 @@
         </div>
     </div>
 </section>
+{{ ocupados_por_viaje|json_script:"bt-seat-occupancy" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/compra_asientos.js' %}"></script>
 {% endblock %}

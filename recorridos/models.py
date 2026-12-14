@@ -1,3 +1,4 @@
+import random
 import secrets
 
 from django.core.exceptions import ValidationError
@@ -118,6 +119,11 @@ class Recorrido(ModeloBase):
     @property
     def nombre(self):
         return f"Recorrido {self.color}"
+
+    @property
+    def asientos_reservados(self):
+        generador = random.Random(self.pk)
+        return tuple(sorted(generador.sample(ASIENTOS_DISPONIBLES, 4)))
 
     def cantidad_paradas(self):
         return self.paradas_asociadas.count()
@@ -469,6 +475,11 @@ def _generar_codigo_boleto():
     return secrets.token_hex(5).upper()
 
 
+ASIENTOS_DISPONIBLES = tuple(
+    f"{columna}{fila}"
+    for fila in range(1, 16)
+    for columna in "ABCD"
+)
 class Compra(ModeloBase):
     id_compra = models.AutoField(primary_key=True)
     codigo = models.CharField(
@@ -488,6 +499,7 @@ class Compra(ModeloBase):
     cantidad_pasajeros = models.PositiveSmallIntegerField(
         default=1, validators=[MinValueValidator(1), MaxValueValidator(10)],
     )
+    asientos = models.JSONField(default=list, blank=True, verbose_name="Asientos")
     viaje = models.ForeignKey(
         Viaje, on_delete=models.PROTECT, db_column="id_viaje", related_name="compras",
     )

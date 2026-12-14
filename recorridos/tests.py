@@ -12,6 +12,7 @@ from .mapa import ANCHO, ALTO, X_CENTRO, Y_ARRIBA, construir_mapa
 from .models import (
     Atractivo,
     Autobus,
+    ASIENTOS_DISPONIBLES,
     Chofer,
     Compra,
     Parada,
@@ -483,14 +484,20 @@ class MapaClienteTests(TestCase):
     def test_comprar_boleto_y_ver_bus(self):
         cliente = User.objects.create_user(username="cliente", password="clave-segura-123")
         self.client.force_login(cliente)
+        asientos_elegidos = [
+            asiento for asiento in ASIENTOS_DISPONIBLES
+            if asiento not in self.rojo.asientos_reservados
+        ][:2]
         respuesta = self.client.post(reverse("compra_create", args=[self.rojo.pk]), {
             "viaje": self.viaje.pk,
             "nombre_cliente": "Cliente",
             "email": "cliente@example.com",
             "cantidad_pasajeros": 2,
+            "asientos": asientos_elegidos,
         })
         compra = Compra.objects.get()
         self.assertEqual(compra.usuario, cliente)
+        self.assertEqual(compra.asientos, asientos_elegidos)
         self.assertRedirects(respuesta, reverse("boleto_detail", args=[compra.codigo]))
 
         self.viaje.iniciar()
@@ -511,7 +518,67 @@ class MapaClienteTests(TestCase):
         buses = self.client.get(reverse("mapa_buses")).json()["buses"]
         self.assertEqual([b["parada_nombre"] for b in buses], ["Puerto"])
 
-        self.assertContains(self.client.get(reverse("boleto_pdf", args=[compra.codigo])), "window.print")
+        pdf = self.client.get(reverse("boleto_pdf", args=[compra.codigo]))
+        self.assertContains(pdf, "window.print")
+        self.assertContains(pdf, ", ".join(asientos_elegidos))
+        self.assertNotContains(pdf, "addEventListener('load'")
+        boleto = self.client.get(reverse("boleto_detail", args=[compra.codigo]))
+        self.assertContains(boleto, "data-cerrar-detalle-al-abrir-pdf")
+
+    def test_asientos_reservados_y_vendidos_no_se_pueden_comprar(self):
+        cliente = User.objects.create_user(username="cliente", password="clave-segura-123")
+        self.client.force_login(cliente)
+        asientos_reservados = set(self.rojo.asientos_reservados)
+        asiento_vendido = next(
+            asiento for asiento in ASIENTOS_DISPONIBLES
+            if asiento not in asientos_reservados
+        )
+        compra_existente = Compra.objects.create(
+            viaje=self.viaje,
+            nombre_cliente="Otro cliente",
+            email="otro@example.com",
+            asientos=[asiento_vendido],
+        )
+
+        respuesta = self.client.get(reverse("compra_create", args=[self.rojo.pk]))
+
+        ocupados = respuesta.context["ocupados_por_viaje"][str(self.viaje.pk)]
+        self.assertEqual(len(asientos_reservados), 4)
+        self.assertTrue(asientos_reservados.issubset(ocupados))
+        self.assertIn(asiento_vendido, ocupados)
+        self.assertContains(respuesta, "A15")
+
+        for asiento in (*asientos_reservados, asiento_vendido):
+            with self.subTest(asiento=asiento):
+                respuesta = self.client.post(
+                    reverse("compra_create", args=[self.rojo.pk]),
+                    {
+                        "viaje": self.viaje.pk,
+                        "nombre_cliente": "Cliente",
+                        "email": "cliente@example.com",
+                        "cantidad_pasajeros": 1,
+                        "asientos": [asiento],
+                    },
+                )
+                self.assertEqual(respuesta.status_code, 200)
+                self.assertEqual(Compra.objects.count(), 1)
+
+    def test_la_cantidad_de_asientos_debe_coincidir_con_los_pasajeros(self):
+        self.client.force_login(
+            User.objects.create_user(username="cliente", password="clave-segura-123")
+        )
+
+        respuesta = self.client.post(reverse("compra_create", args=[self.rojo.pk]), {
+            "viaje": self.viaje.pk,
+            "nombre_cliente": "Cliente",
+            "email": "cliente@example.com",
+            "cantidad_pasajeros": 2,
+            "asientos": ["A2"],
+        })
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertFalse(Compra.objects.exists())
+        self.assertContains(respuesta, "Elegí exactamente 2 asiento(s)")
 
     def test_no_se_compran_viajes_de_otro_recorrido(self):
         self.client.force_login(
